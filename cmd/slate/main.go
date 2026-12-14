@@ -46,7 +46,7 @@ func main() {
 		if err := resetPassword(cfg); err != nil {
 			printErrorAndExit(err, exitError)
 		}
-		fmt.Println("The account is removed. Open Slate to create a new one.")
+		fmt.Println("The password is removed. Open Slate to set a new login.")
 		return
 	}
 
@@ -83,7 +83,7 @@ func resetPassword(cfg config.Config) error {
 	}
 	defer db.Close()
 
-	return db.RemoveAccount()
+	return db.ResetPasswords()
 }
 
 // serve answers until the context ends, and lets the requests in progress finish.

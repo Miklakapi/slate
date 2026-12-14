@@ -14,9 +14,16 @@ var (
 	ErrAccountExists = errors.New("the account already exists")
 )
 
-type Account struct {
+type User struct {
+	ID           int64
 	Username     string
 	PasswordHash []byte
+}
+
+// Stamp is who changes something, and when.
+type Stamp struct {
+	User int64
+	At   time.Time
 }
 
 type Space struct {
@@ -31,14 +38,16 @@ type Todo struct {
 	ParentID    int64 // 0 means it has no parent.
 	Title       string
 	Description string
-	Starred     bool
+	Starred     bool // By the user who asks.
 
-	// Zero means it has not happened.
+	// A zero time or user means it has not happened.
 	Created, Updated, Done, Archived, Opened time.Time
+	CreatedBy, UpdatedBy, DoneBy, ArchivedBy int64
 }
 
 type Version struct {
 	Title       string
 	Description string
 	Replaced    time.Time
+	ReplacedBy  int64
 }

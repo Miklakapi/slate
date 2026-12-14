@@ -1,3 +1,9 @@
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash BLOB    NOT NULL -- Empty after a reset, until a new password is set.
+);
+
 CREATE TABLE IF NOT EXISTS spaces (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     name     TEXT    NOT NULL UNIQUE COLLATE NOCASE,
@@ -12,12 +18,15 @@ CREATE TABLE IF NOT EXISTS todos (
     parent_id   INTEGER REFERENCES todos (id) ON DELETE CASCADE, -- Only one level deep.
     title       TEXT    NOT NULL,
     description TEXT    NOT NULL,
-    starred     INTEGER NOT NULL DEFAULT 0,
     position    INTEGER NOT NULL,
     created     INTEGER NOT NULL,
+    created_by  INTEGER NOT NULL REFERENCES users (id),
     updated     INTEGER NOT NULL, -- The last change of the text.
+    updated_by  INTEGER NOT NULL REFERENCES users (id),
     done        INTEGER NOT NULL DEFAULT 0,
+    done_by     INTEGER REFERENCES users (id),
     archived    INTEGER NOT NULL DEFAULT 0,
+    archived_by INTEGER REFERENCES users (id),
     opened      INTEGER NOT NULL DEFAULT 0 -- The last time it was read.
 );
 
@@ -27,16 +36,18 @@ CREATE TABLE IF NOT EXISTS versions (
     todo_id     INTEGER NOT NULL REFERENCES todos (id) ON DELETE CASCADE,
     title       TEXT    NOT NULL,
     description TEXT    NOT NULL,
-    replaced    INTEGER NOT NULL
+    replaced    INTEGER NOT NULL,
+    replaced_by INTEGER NOT NULL REFERENCES users (id)
 );
 
--- There is one user, created on the first visit.
-CREATE TABLE IF NOT EXISTS account (
-    id            INTEGER PRIMARY KEY CHECK (id = 1),
-    username      TEXT    NOT NULL,
-    password_hash BLOB    NOT NULL
+-- Everybody sees the same to-dos, but stars their own.
+CREATE TABLE IF NOT EXISTS stars (
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    todo_id INTEGER NOT NULL REFERENCES todos (id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, todo_id)
 );
 
+-- The key that signs the login tokens, made by Slate itself.
 CREATE TABLE IF NOT EXISTS secret (
     id    INTEGER PRIMARY KEY CHECK (id = 1),
     value BLOB    NOT NULL

@@ -1,8 +1,6 @@
 package web
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -23,6 +21,7 @@ type login struct {
 	tokens  tokens
 	guard   *guard
 	proxies []netip.Prefix
+	decoy   []byte // The hash checked for an unknown name.
 }
 
 type credentials struct{ Username, Password string }
@@ -33,30 +32,26 @@ func (l login) logIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	account, err := l.store.Account()
+	user, err := l.store.UserByName(given.Username)
 	if errors.Is(err, store.ErrNotFound) {
-		http.Error(w, "no account yet", http.StatusUnauthorized)
-		return
-	}
-	if err != nil {
+		// Checked all the same, so the time does not tell that the name is unknown.
+		user.PasswordHash = l.decoy
+	} else if err != nil {
 		fail(w, "not logged in", err)
 		return
 	}
 
-	if l.verify(w, r, account, given, http.StatusUnauthorized) {
-		l.start(w, r)
+	if l.verify(w, r, user, given.Password, http.StatusUnauthorized) {
+		l.start(w, r, user)
 	}
 }
 
 // verify checks the password behind the guard, and answers itself when it does not let through.
-func (l login) verify(w http.ResponseWriter, r *http.Request, account store.Account, given credentials, wrong int) bool {
+func (l login) verify(w http.ResponseWriter, r *http.Request, user store.User, password string, wrong int) bool {
 	address := clientAddress(r, l.proxies)
 
 	ok, blocked := l.guard.try(address, time.Now(), func() bool {
-		// Both are always compared, so the time does not tell which one was wrong.
-		userMatches := matches(given.Username, account.Username)
-		passwordMatches := bcrypt.CompareHashAndPassword(account.PasswordHash, []byte(given.Password)) == nil
-		return userMatches && passwordMatches
+		return bcrypt.CompareHashAndPassword(user.PasswordHash, []byte(password)) == nil && user.ID != 0
 	})
 	if blocked > 0 {
 		http.Error(w, fmt.Sprintf("too many failed logins, try again in %.0f minutes", math.Ceil(blocked.Minutes())), http.StatusTooManyRequests)
@@ -72,7 +67,7 @@ func (l login) verify(w http.ResponseWriter, r *http.Request, account store.Acco
 
 // refresh trades the refresh token for a new pair.
 func (l login) refresh(w http.ResponseWriter, r *http.Request) {
-	ok, err := l.takeRefreshToken(r)
+	user, ok, err := l.takeRefreshToken(r)
 	if err != nil {
 		fail(w, "tokens not refreshed", err)
 		return
@@ -82,11 +77,11 @@ func (l login) refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	l.start(w, r)
+	l.start(w, r, user)
 }
 
 func (l login) logOut(w http.ResponseWriter, r *http.Request) {
-	if _, err := l.takeRefreshToken(r); err != nil {
+	if _, _, err := l.takeRefreshToken(r); err != nil {
 		fail(w, "not logged out", err)
 		return
 	}
@@ -96,27 +91,31 @@ func (l login) logOut(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (l login) require(next http.HandlerFunc) http.HandlerFunc {
+// userHandler answers a request of somebody who is logged in.
+type userHandler func(http.ResponseWriter, *http.Request, store.User)
+
+func (l login) require(next userHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := l.tokens.read(r, accessToken); !ok {
+		user, _, ok := l.tokens.read(r, accessToken)
+		if !ok {
 			http.Error(w, "login required", http.StatusUnauthorized)
 			return
 		}
 
-		next(w, r)
+		next(w, r, user)
 	}
 }
 
 // start gives the browser both tokens.
-func (l login) start(w http.ResponseWriter, r *http.Request) {
+func (l login) start(w http.ResponseWriter, r *http.Request, user store.User) {
 	now := time.Now()
 
-	access, _, err := l.tokens.issue(accessToken, now)
+	access, _, err := l.tokens.issue(accessToken, user, now)
 	if err != nil {
 		fail(w, "not logged in", err)
 		return
 	}
-	refresh, id, err := l.tokens.issue(refreshToken, now)
+	refresh, id, err := l.tokens.issue(refreshToken, user, now)
 	if err != nil {
 		fail(w, "not logged in", err)
 		return
@@ -132,13 +131,14 @@ func (l login) start(w http.ResponseWriter, r *http.Request) {
 }
 
 // takeRefreshToken is true for a valid token that has not been used or logged out.
-func (l login) takeRefreshToken(r *http.Request) (bool, error) {
-	id, ok := l.tokens.read(r, refreshToken)
+func (l login) takeRefreshToken(r *http.Request) (store.User, bool, error) {
+	user, id, ok := l.tokens.read(r, refreshToken)
 	if !ok {
-		return false, nil
+		return user, false, nil
 	}
 
-	return l.store.TakeToken(id)
+	ok, err := l.store.TakeToken(id)
+	return user, ok, err
 }
 
 // The page also works over plain HTTP, when the proxy is down, so cookies are
@@ -153,11 +153,6 @@ func cookie(r *http.Request, kind tokenKind, value string, maxAge int) *http.Coo
 		SameSite: http.SameSiteStrictMode,
 		Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
 	}
-}
-
-func matches(given, expected string) bool {
-	a, b := sha256.Sum256([]byte(given)), sha256.Sum256([]byte(expected))
-	return subtle.ConstantTimeCompare(a[:], b[:]) == 1
 }
 
 func fail(w http.ResponseWriter, message string, err error) {

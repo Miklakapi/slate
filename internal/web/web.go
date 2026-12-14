@@ -2,9 +2,12 @@
 package web
 
 import (
+	"crypto/rand"
 	"embed"
 	"io/fs"
 	"net/http"
+
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/Miklakapi/slate/internal/config"
 	"github.com/Miklakapi/slate/internal/store"
@@ -23,7 +26,11 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := login{store: db, tokens: tokens{secret: secret, store: db}, guard: newGuard(cfg), proxies: proxies}
+	decoy, err := bcrypt.GenerateFromPassword([]byte(rand.Text()), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+	l := login{store: db, tokens: tokens{secret: secret, store: db}, guard: newGuard(cfg), proxies: proxies, decoy: decoy}
 
 	// The directory is embedded, so it cannot be missing.
 	files, _ := fs.Sub(static, "static")

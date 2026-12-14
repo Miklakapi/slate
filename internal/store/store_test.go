@@ -8,9 +8,10 @@ import (
 	"time"
 )
 
+// The first user is the one that open creates.
 var (
-	monday  = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
-	tuesday = monday.Add(24 * time.Hour)
+	monday  = Stamp{User: 1, At: time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)}
+	tuesday = Stamp{User: 1, At: monday.At.Add(24 * time.Hour)}
 )
 
 // open returns a database with one space.
@@ -21,6 +22,9 @@ func open(t *testing.T) (Store, int64) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
+
+	_, err = db.CreateAccount("owner", []byte("hash"))
+	must(t, err)
 
 	space, err := db.AddSpace("Coding", "green")
 	must(t, err)
@@ -44,7 +48,7 @@ func add(t *testing.T, db Store, space, parent int64, title string) int64 {
 
 func read(t *testing.T, db Store, id int64) Todo {
 	t.Helper()
-	todo, err := find(db.db, id)
+	todo, err := find(db.db, 1, id)
 	must(t, err)
 	return todo
 }
@@ -85,7 +89,7 @@ func TestChildrenMoveWithTheParent(t *testing.T) {
 
 	must(t, db.MoveTodo(slate, home, 0))
 
-	list, err := db.Todos(home)
+	list, err := db.Todos(1, home)
 	if got := titles(t, list, err); !slices.Equal(got, []string{"README", "Slate"}) {
 		t.Errorf("moved = %v", got)
 	}
@@ -125,7 +129,7 @@ func TestEditKeepsThePreviousText(t *testing.T) {
 	if len(versions) != 1 || versions[0].Description != "" {
 		t.Errorf("versions = %+v", versions)
 	}
-	if todo := read(t, db, id); !todo.Updated.Equal(tuesday) || !todo.Created.Equal(monday) {
+	if todo := read(t, db, id); !todo.Updated.Equal(tuesday.At) || !todo.Created.Equal(monday.At) {
 		t.Errorf("dates = %v, %v", todo.Created, todo.Updated)
 	}
 }
@@ -141,11 +145,11 @@ func TestWipeKeepsTheProgressOfUnfinished(t *testing.T) {
 
 	must(t, db.Wipe(space, monday))
 
-	list, err := db.Todos(space)
+	list, err := db.Todos(1, space)
 	if got := titles(t, list, err); !slices.Equal(got, []string{"Slate", "README", "Tests"}) {
 		t.Errorf("left = %v", got)
 	}
-	archived, err := db.Archived()
+	archived, err := db.Archived(1)
 	if got := titles(t, archived, err); !slices.Equal(got, []string{"Oil"}) {
 		t.Errorf("archive = %v", got)
 	}
@@ -159,7 +163,7 @@ func TestArchiveIsNotChanged(t *testing.T) {
 	for name, err := range map[string]error{
 		"edit": db.EditTodo(id, "New", "", tuesday),
 		"done": db.SetDone(id, true, tuesday),
-		"star": db.SetStarred(id, true),
+		"star": db.SetStarred(1, id, true),
 		"move": db.MoveTodo(id, space, 0),
 	} {
 		if !errors.Is(err, ErrNotFound) {
@@ -168,7 +172,7 @@ func TestArchiveIsNotChanged(t *testing.T) {
 	}
 
 	todo, err := db.OpenTodo(id, tuesday)
-	if must(t, err); !todo.Opened.Equal(tuesday) {
+	if must(t, err); !todo.Opened.Equal(tuesday.At) {
 		t.Errorf("opened = %v", todo.Opened)
 	}
 }
@@ -183,14 +187,14 @@ func TestRestoreBringsBackWhatWasArchivedTogether(t *testing.T) {
 
 	must(t, db.Restore(slate))
 
-	list, err := db.Todos(space)
+	list, err := db.Todos(1, space)
 	if got := titles(t, list, err); !slices.Equal(got, []string{"Slate", "README"}) {
 		t.Errorf("restored = %v", got)
 	}
 
 	must(t, db.Archive(slate, tuesday))
 	must(t, db.Restore(old))
-	list, err = db.Todos(space)
+	list, err = db.Todos(1, space)
 	if got := titles(t, list, err); !slices.Equal(got, []string{"Slate", "Old"}) {
 		t.Errorf("a restored child has its parent = %v", got)
 	}
@@ -204,7 +208,7 @@ func TestDeleteIsForGood(t *testing.T) {
 
 	must(t, db.DeleteTodo(slate))
 
-	if _, err := find(db.db, readme); !errors.Is(err, ErrNotFound) {
+	if _, err := find(db.db, 1, readme); !errors.Is(err, ErrNotFound) {
 		t.Errorf("the child stayed: %v", err)
 	}
 	if versions, err := db.Versions(readme); err != nil || len(versions) != 0 {
@@ -223,7 +227,60 @@ func TestRemovingASpaceNeedsItsName(t *testing.T) {
 	}
 	must(t, db.RemoveSpace(space, "Coding"))
 
-	if _, err := find(db.db, slate); !errors.Is(err, ErrNotFound) {
+	if _, err := find(db.db, 1, slate); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a to-do stayed: %v", err)
+	}
+}
+
+func TestEveryChangeHasItsAuthor(t *testing.T) {
+	db, space := open(t)
+	_, err := db.db.Exec(`INSERT INTO users VALUES (2, 'guest', x'00')`)
+	must(t, err)
+	guest := Stamp{User: 2, At: tuesday.At}
+	id := add(t, db, space, 0, "Slate")
+
+	must(t, db.EditTodo(id, "Slate", "Finish it", guest))
+	must(t, db.SetDone(id, true, guest))
+	must(t, db.Archive(id, monday))
+
+	todo := read(t, db, id)
+	if todo.CreatedBy != 1 || todo.UpdatedBy != 2 || todo.DoneBy != 2 || todo.ArchivedBy != 1 {
+		t.Errorf("authors = %+v", todo)
+	}
+	versions, err := db.Versions(id)
+	if must(t, err); versions[0].ReplacedBy != 2 {
+		t.Errorf("version = %+v", versions[0])
+	}
+}
+
+func TestStarsAreOwn(t *testing.T) {
+	db, space := open(t)
+	_, err := db.db.Exec(`INSERT INTO users VALUES (2, 'guest', x'00')`)
+	must(t, err)
+	id := add(t, db, space, 0, "Slate")
+
+	must(t, db.SetStarred(1, id, true))
+
+	mine, err := db.Starred(1)
+	if got := titles(t, mine, err); len(got) != 1 || !mine[0].Starred {
+		t.Errorf("my stars = %+v", mine)
+	}
+	theirs, err := db.Todos(2, space)
+	if must(t, err); theirs[0].Starred {
+		t.Error("another user sees my star")
+	}
+}
+
+func TestResetKeepsTheUser(t *testing.T) {
+	db, _ := open(t)
+
+	if _, err := db.CreateAccount("other", []byte("hash")); !errors.Is(err, ErrAccountExists) {
+		t.Errorf("a second account: %v", err)
+	}
+	must(t, db.ResetPasswords())
+
+	user, err := db.CreateAccount("renamed", []byte("new"))
+	if must(t, err); user.ID != 1 {
+		t.Errorf("after a reset: %+v", user)
 	}
 }

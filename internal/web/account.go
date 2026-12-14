@@ -15,14 +15,14 @@ const minPassword = 8
 
 // account tells the page whether to ask for a login or to create the account.
 func (l login) account(w http.ResponseWriter, _ *http.Request) {
-	_, err := l.store.Account()
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	exists, err := l.store.HasAccount()
+	if err != nil {
 		fail(w, "account not read", err)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]bool{"exists": err == nil})
+	json.NewEncoder(w).Encode(map[string]bool{"exists": exists})
 }
 
 // createAccount works only once, on the first visit.
@@ -42,7 +42,7 @@ func (l login) createAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := l.store.CreateAccount(store.Account{Username: username, PasswordHash: hash})
+	user, err := l.store.CreateAccount(username, hash)
 	if errors.Is(err, store.ErrAccountExists) {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
@@ -52,23 +52,18 @@ func (l login) createAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	l.start(w, r)
+	l.start(w, r, user)
 }
 
 // changePassword logs out every other browser.
-func (l login) changePassword(w http.ResponseWriter, r *http.Request) {
+func (l login) changePassword(w http.ResponseWriter, r *http.Request, user store.User) {
 	given, ok := decode[struct{ Password, NewPassword string }](w, r)
 	if !ok {
 		return
 	}
 
-	account, err := l.store.Account()
-	if err != nil {
-		fail(w, "password not changed", err)
-		return
-	}
 	// Not 401, the page would take it for an ended session and send the request again.
-	if !l.verify(w, r, account, credentials{account.Username, given.Password}, http.StatusForbidden) {
+	if !l.verify(w, r, user, given.Password, http.StatusForbidden) {
 		return
 	}
 
@@ -76,12 +71,13 @@ func (l login) changePassword(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := l.store.SetPasswordHash(hash); err != nil {
+	if err := l.store.SetPasswordHash(user.ID, hash); err != nil {
 		fail(w, "password not changed", err)
 		return
 	}
 
-	l.start(w, r)
+	user.PasswordHash = hash
+	l.start(w, r, user)
 }
 
 // hashPassword answers itself when the password cannot be used.

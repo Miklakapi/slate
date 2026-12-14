@@ -36,7 +36,7 @@ Behind a reverse proxy set `trusted_proxies`, otherwise every visitor has the ad
 
 There is one account, created on the first visit. Until then anybody who reaches the page can create it, so do it right after the installation. A password has 8 to 72 characters.
 
-If you forget it, run `slate --reset-password` and create the account again. Your to-dos stay.
+If you forget it, run `slate --reset-password` and set the login again. Your to-dos stay.
 
 ## log
 
