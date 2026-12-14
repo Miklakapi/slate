@@ -3,16 +3,25 @@ package store
 
 import (
 	"database/sql"
+	"database/sql/driver"
 	_ "embed"
 	"fmt"
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
 
 //go:embed schema.sql
 var schema string
+
+// SQLite itself ignores the case of ASCII letters only.
+func init() {
+	sqlite.MustRegisterDeterministicScalarFunction("fold", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		text, _ := args[0].(string)
+		return strings.ToLower(text), nil
+	})
+}
 
 type Store struct {
 	db *sql.DB

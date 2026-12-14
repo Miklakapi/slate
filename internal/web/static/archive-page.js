@@ -1,125 +1,119 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
-import { change, emit } from './html.js'
-import { colors, controls, glass, page } from './styles.js'
+import { emit } from './html.js'
+import { colors, controls, glass, wide } from './styles.js'
+import './archived-item.js'
+import './column-grid.js'
 
 class ArchivePage extends LitElement {
     static properties = {
         spaces: { attribute: false },
-        todos: { attribute: false },
-        search: { state: true },
-        opened: { state: true },
+        archive: { attribute: false }, // One page of it.
+        filter: { attribute: false },
     }
 
     static styles = [
         controls,
         glass,
         colors,
-        page,
+        wide,
         css`
-            .card {
-                display: block;
+            input {
+                min-width: 200px;
             }
 
-            .details {
+            .spaces {
                 display: flex;
-                flex-direction: column;
+                flex-wrap: wrap;
+                gap: 4px;
+            }
+
+            .spaces button {
+                display: flex;
+                align-items: center;
                 gap: 6px;
-                padding: 4px 6px 6px 18px;
-                overflow-wrap: anywhere;
             }
 
-            .description {
-                white-space: pre-wrap;
+            .spaces button[aria-pressed='true'] {
+                border-color: var(--accent);
+                background: #fff;
+                font-weight: 600;
             }
 
-            .details footer {
+            footer {
                 display: flex;
-                gap: 8px;
-                justify-content: flex-end;
+                align-items: center;
+                justify-content: center;
+                gap: 12px;
+                margin: 16px 0;
+                color: var(--muted);
+            }
+
+            button:disabled {
+                cursor: default;
+                opacity: 0.4;
             }
         `,
     ]
 
-    constructor() {
-        super()
-        this.search = ''
-        this.opened = 0
-    }
-
-    open(id) {
-        this.opened = this.opened === id ? 0 : id
-    }
-
-    askToDelete(todo) {
-        emit(this, 'ask', {
-            title: `Delete “${todo.title}” for good?`,
-            action: 'Delete',
-            danger: true,
-            confirm: () => change(this, 'DELETE', `todos/${todo.id}`),
-        })
+    // Another search or space starts from its first page.
+    narrow(changes) {
+        emit(this, 'filter', { page: 1, ...changes })
     }
 
     childrenOf(id) {
-        return this.todos.filter((todo) => todo.parentId === id)
-    }
-
-    matches(todo) {
-        const wanted = this.search.toLowerCase()
-        return [todo, ...this.childrenOf(todo.id)].some(({ title, description }) =>
-            `${title} ${description}`.toLowerCase().includes(wanted),
-        )
+        return this.archive.todos.filter((todo) => todo.parentId === id)
     }
 
     render() {
-        // A child is listed by itself only when its parent is not in the archive.
-        const archived = new Set(this.todos.map((todo) => todo.id))
-        const top = this.todos.filter((todo) => !archived.has(todo.parentId) && this.matches(todo))
+        // A subtask is an entry of its own only when its parent is not in the archive.
+        const listed = new Set(this.archive.todos.map((todo) => todo.id))
+        const entries = this.archive.todos.filter((todo) => !listed.has(todo.parentId))
 
         return html`
             <header class="glass">
                 <h1>Archive</h1>
-                <input type="search" placeholder="Search" aria-label="Search" @input=${(event) => (this.search = event.target.value)} />
+                <input
+                    type="search"
+                    placeholder="Search"
+                    aria-label="Search"
+                    .value=${this.filter.search}
+                    @input=${(event) => this.narrow({ search: event.target.value })}
+                />
+                <div class="spaces">${this.renderSpace({ id: 0, name: 'All' })} ${this.spaces.map((space) => this.renderSpace(space))}</div>
             </header>
-            <section>
-                ${repeat(
-                    top,
-                    (todo) => todo.id,
-                    (todo) => this.renderTodo(todo),
-                )}
-            </section>
-            ${top.length ? '' : html`<p class="empty">Nothing here.</p>`}
+            <column-grid>${repeat(
+                entries,
+                (todo) => todo.id,
+                (todo) => html`
+                    <archived-item
+                        .todo=${todo}
+                        .subtasks=${this.childrenOf(todo.id)}
+                        .space=${this.spaces.find((space) => space.id === todo.spaceId)}
+                    ></archived-item>
+                `,
+            )}</column-grid>
+            ${entries.length ? '' : html`<p>Nothing here.</p>`} ${this.archive.pages > 1 ? this.renderPages() : ''}
         `
     }
 
-    renderTodo(todo) {
-        const space = this.spaces.find((space) => space.id === todo.spaceId)
-
+    renderSpace({ id, name, color }) {
         return html`
-            <div class="card" data-color=${space?.color}>
-                <div class="row">
-                    <span class="dot"></span>
-                    <button class="title ${todo.done ? 'done' : ''}" aria-expanded=${this.opened === todo.id} @click=${() => this.open(todo.id)}>
-                        ${todo.title}
-                    </button>
-                    <span class="context">${space?.name}${todo.parentTitle ? ` · ${todo.parentTitle}` : ''}</span>
-                </div>
-                ${this.opened === todo.id ? this.renderDetails(todo) : ''}
-            </div>
+            <button data-color=${color} aria-pressed=${this.filter.space === id} @click=${() => this.narrow({ space: id })}>
+                ${color ? html`<span class="dot"></span>` : ''}${name}
+            </button>
         `
     }
 
-    renderDetails(todo) {
-        const children = this.childrenOf(todo.id)
+    renderPages() {
+        const { page, pages } = this.archive
+        const go = (to) => emit(this, 'filter', { page: to })
 
         return html`
-            <div class="details">${todo.description ? html`<div class="description">${todo.description}</div>` : ''}${children.map(
-                    (child) => html`<div>${child.done ? '✓' : '○'} ${child.title}</div>`,
-                )}
-                <footer>
-                    <button @click=${() => change(this, 'POST', `todos/${todo.id}/restore`)}>Restore</button>
-                    <button class="danger" @click=${() => this.askToDelete(todo)}>Delete</button>
-                </footer>
-            </div>
+            <footer>
+                <button ?disabled=${page === 1} @click=${() => go(page - 1)}>‹ Newer</button>
+                <span>${page} / ${pages}</span>
+                <button ?disabled=${page === pages} @click=${() => go(page + 1)}>Older ›</button>
+            </footer>
         `
     }
 }

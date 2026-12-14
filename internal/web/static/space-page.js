@@ -1,7 +1,7 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
 import { Reorder } from './drag.js'
 import { change } from './html.js'
-import { colors, controls, glass } from './styles.js'
+import { colors, controls, glass, wide } from './styles.js'
 import './column-grid.js'
 import './todo-item.js'
 
@@ -17,47 +17,13 @@ class SpacePage extends LitElement {
         controls,
         glass,
         colors,
+        wide,
         css`
-            :host {
-                display: block;
-                max-width: 1500px;
-                margin: 0 auto;
-            }
-
-            header {
-                position: sticky;
-                z-index: 1;
-                top: 0;
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 10px 20px;
-                padding: 8px 8px 8px 14px;
-            }
-
-            h1 {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                margin: 0;
-                font-size: 17px;
-                overflow-wrap: anywhere;
-            }
-
             form {
                 display: flex;
                 flex: 1;
                 gap: 8px;
                 min-width: 240px;
-            }
-
-            input {
-                flex: 1;
-                min-width: 0;
-            }
-
-            column-grid {
-                margin-top: 8px;
             }
 
             h2 {
@@ -72,12 +38,6 @@ class SpacePage extends LitElement {
             h2 button {
                 padding: 1px 10px;
                 font-size: 12px;
-            }
-
-            p {
-                margin: 48px 0;
-                color: var(--muted);
-                text-align: center;
             }
         `,
     ]

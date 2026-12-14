@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/Miklakapi/slate/internal/store"
@@ -35,8 +36,13 @@ func (t todos) dashboard(_ *http.Request, user store.User) (any, error) {
 	return map[string]any{"starred": starred, "recent": recent}, err
 }
 
-func (t todos) archived(_ *http.Request, user store.User) (any, error) {
-	return t.store.Archived(user.ID)
+func (t todos) archived(r *http.Request, user store.User) (any, error) {
+	query := r.URL.Query()
+	// Without a number there is no space to narrow to, and the page is the first one.
+	space, _ := strconv.ParseInt(query.Get("space"), 10, 64)
+	page, _ := strconv.Atoi(query.Get("page"))
+
+	return t.store.Archived(user.ID, store.Filter{Search: query.Get("search"), SpaceID: space, Page: page})
 }
 
 func (t todos) show(r *http.Request, user store.User) (any, error) {

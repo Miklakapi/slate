@@ -113,7 +113,51 @@ export const colors = css`
     }
 `
 
-// What the pages share: a header, sections and rows.
+// A page of columns: it takes the whole width, and its header stays in sight.
+export const wide = css`
+    :host {
+        display: block;
+        max-width: 1500px;
+        margin: 0 auto;
+    }
+
+    header {
+        position: sticky;
+        z-index: 1;
+        top: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 20px;
+        padding: 8px 8px 8px 14px;
+    }
+
+    h1 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: 17px;
+        overflow-wrap: anywhere;
+    }
+
+    input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    column-grid {
+        margin-top: 8px;
+    }
+
+    p {
+        margin: 48px 0;
+        color: var(--muted);
+        text-align: center;
+    }
+`
+
+// What the other pages share: a header, sections and rows.
 export const page = css`
     :host {
         display: block;

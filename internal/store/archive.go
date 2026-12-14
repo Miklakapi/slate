@@ -29,9 +29,45 @@ func (s Store) Wipe(spaceID int64, at time.Time) error {
 	return err
 }
 
-// Archived are the to-dos in the archive, the last archived first.
-func (s Store) Archived(user int64) ([]Todo, error) {
-	return s.list(user, `WHERE archived > 0 ORDER BY archived DESC, position, id`)
+// An entry of the archive is a to-do that was not archived along with its parent.
+const (
+	matching = `
+		instr(fold(title || char(10) || description), fold(?3))`
+	entries = `
+		FROM todos
+		WHERE archived > 0
+		  AND NOT EXISTS (SELECT 1 FROM todos AS parent WHERE parent.id = todos.parent_id AND parent.archived > 0)
+		  AND (?2 = 0 OR space_id = ?2)
+		  AND (?3 = '' OR ` + matching + ` OR EXISTS (
+		      SELECT 1 FROM todos AS child WHERE child.parent_id = todos.id AND child.archived > 0 AND ` + matching + `))`
+)
+
+// How many entries one page of the archive holds, a multiple of the columns.
+const pageSize = 30
+
+// Archived is a page of the archive. A page past the end gives the last one.
+func (s Store) Archived(user int64, filter Filter) (Archive, error) {
+	var count int
+	if err := s.db.QueryRow(`SELECT COUNT(*)`+entries, 0, filter.SpaceID, filter.Search).Scan(&count); err != nil {
+		return Archive{}, err
+	}
+
+	archive := Archive{Pages: max(1, (count+pageSize-1)/pageSize)}
+	archive.Page = min(max(1, filter.Page), archive.Pages)
+
+	const newest = ` ORDER BY archived DESC, position, id`
+	const onPage = newest + ` LIMIT ?4 OFFSET ?5`
+	args := []any{filter.SpaceID, filter.Search, pageSize, (archive.Page - 1) * pageSize}
+
+	found, err := s.list(user, `WHERE id IN (SELECT id`+entries+onPage+`)`+newest, args...)
+	if err != nil {
+		return Archive{}, err
+	}
+
+	children, err := s.list(user, `WHERE archived > 0 AND parent_id IN (SELECT id`+entries+onPage+`) ORDER BY position, id`, args...)
+	archive.Todos = append(found, children...)
+
+	return archive, err
 }
 
 // Restore brings back a to-do, the children archived with it, and its parent.

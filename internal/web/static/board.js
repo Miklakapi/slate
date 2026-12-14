@@ -16,7 +16,11 @@ function currentRoute() {
 }
 
 // Where the data of a page comes from. Any other page is the ID of a space.
-const sources = { dashboard: 'dashboard', archive: 'archive', settings: null }
+const sources = {
+    dashboard: () => 'dashboard',
+    archive: (filter) => `archive?${new URLSearchParams(filter)}`,
+    settings: () => null,
+}
 
 // The board keeps what the server has, and sends what the user changes.
 class SlateBoard extends LitElement {
@@ -25,6 +29,7 @@ class SlateBoard extends LitElement {
         spaces: { state: true },
         users: { state: true },
         view: { state: true }, // The route on the screen, with its data.
+        filter: { state: true }, // What the archive shows.
         error: { state: true },
         menuOpen: { state: true },
     }
@@ -118,6 +123,7 @@ class SlateBoard extends LitElement {
         this.spaces = null
         this.users = []
         this.view = null
+        this.filter = { search: '', space: 0, page: 1 }
         this.route = currentRoute()
         this.error = ''
         this.menuOpen = false
@@ -128,6 +134,10 @@ class SlateBoard extends LitElement {
         }
 
         this.addEventListener('save', ({ detail }) => this.send(detail))
+        this.addEventListener('filter', ({ detail }) => {
+            this.filter = { ...this.filter, ...detail }
+            this.load()
+        })
         this.addEventListener('sort-space', ({ detail }) => this.sortSpaces(detail))
         this.addEventListener('ask', ({ detail }) => this.renderRoot.querySelector('confirm-dialog').open(detail))
     }
@@ -173,7 +183,7 @@ class SlateBoard extends LitElement {
             // A space that is gone leads to the dashboard.
             const known = this.route.page in sources || spaces.some((space) => String(space.id) === this.route.page)
             const route = known ? this.route : { page: 'dashboard', todo: 0 }
-            const source = route.page in sources ? sources[route.page] : `spaces/${route.page}/todos`
+            const source = route.page in sources ? sources[route.page](this.filter) : `spaces/${route.page}/todos`
             const data = source && (await call('GET', source))
 
             if (loading === this.loading) {
@@ -244,7 +254,7 @@ class SlateBoard extends LitElement {
             return html`<dashboard-page .spaces=${this.spaces} .dashboard=${data}></dashboard-page>`
         }
         if (page === 'archive') {
-            return html`<archive-page .spaces=${this.spaces} .todos=${data}></archive-page>`
+            return html`<archive-page .spaces=${this.spaces} .filter=${this.filter} .archive=${data}></archive-page>`
         }
         if (page === 'settings') {
             return html`<settings-page .me=${this.me} .spaces=${this.spaces} .users=${this.users}></settings-page>`

@@ -37,6 +37,20 @@ type Space struct {
 	Color string `json:"color"`
 }
 
+// Filter narrows the archive down to a page of it.
+type Filter struct {
+	Search  string // In titles and descriptions, of subtasks too.
+	SpaceID int64  // 0 means every space.
+	Page    int    // From 1.
+}
+
+// Archive is one page of the archive: its entries, newest first, with their subtasks.
+type Archive struct {
+	Todos []Todo `json:"todos"`
+	Page  int    `json:"page"`
+	Pages int    `json:"pages"`
+}
+
 type Todo struct {
 	ID          int64  `json:"id"`
 	SpaceID     int64  `json:"spaceId"`

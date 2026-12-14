@@ -148,9 +148,43 @@ func TestWipeKeepsTheProgressOfUnfinished(t *testing.T) {
 	if got := titles(t, list, err); !slices.Equal(got, []string{"Slate", "README", "Tests"}) {
 		t.Errorf("left = %v", got)
 	}
-	archived, err := db.Archived(1)
-	if got := titles(t, archived, err); !slices.Equal(got, []string{"Oil"}) {
+	archive, err := db.Archived(1, Filter{})
+	if got := titles(t, archive.Todos, err); !slices.Equal(got, []string{"Oil"}) {
 		t.Errorf("archive = %v", got)
+	}
+}
+
+func TestArchiveIsSearchedAndPaged(t *testing.T) {
+	db, space := open(t)
+	home, err := db.AddSpace("Home", "blue")
+	must(t, err)
+
+	bathroom := add(t, db, home, 0, "Łazienka")
+	add(t, db, home, bathroom, "Silikon")
+	must(t, db.Archive(bathroom, monday))
+	for range pageSize {
+		must(t, db.Archive(add(t, db, space, 0, "Old"), tuesday))
+	}
+
+	for name, test := range map[string]struct {
+		filter Filter
+		want   []string
+	}{
+		"any case":           {Filter{Search: "łAZ"}, []string{"Łazienka", "Silikon"}},
+		"by a subtask":       {Filter{Search: "silikon"}, []string{"Łazienka", "Silikon"}},
+		"of one space":       {Filter{SpaceID: home}, []string{"Łazienka", "Silikon"}},
+		"the last page":      {Filter{Page: 2}, []string{"Łazienka", "Silikon"}},
+		"past the last page": {Filter{Page: 9}, []string{"Łazienka", "Silikon"}},
+		"nothing":            {Filter{Search: "Old", SpaceID: home}, nil},
+	} {
+		archive, err := db.Archived(1, test.filter)
+		if got := titles(t, archive.Todos, err); !slices.Equal(got, test.want) {
+			t.Errorf("%s = %v", name, got)
+		}
+	}
+
+	if first, err := db.Archived(1, Filter{}); err != nil || len(first.Todos) != pageSize || first.Pages != 2 {
+		t.Errorf("first page: %d of %d pages, %v", len(first.Todos), first.Pages, err)
 	}
 }
 
