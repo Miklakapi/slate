@@ -1,18 +1,19 @@
 import { LitElement, html, css, repeat, live } from './lit-all.min.js'
-import { byUser, change, day, emit, moved, sortable } from './html.js'
-import { call } from './api.js'
+import { carry, Reorder } from './drag.js'
+import { change, emit } from './html.js'
+import * as icons from './icons.js'
 import { controls } from './styles.js'
-import './todo-history.js'
+import './column-grid.js'
+import './editable-text.js'
 
 class TodoItem extends LitElement {
     static properties = {
         todo: { attribute: false },
         subtasks: { attribute: false },
         spaces: { attribute: false },
-        users: { attribute: false },
-        open: { type: Boolean, reflect: true },
         target: { attribute: false }, // The ID of the to-do to show.
-        history: { state: true },
+        open: { type: Boolean, reflect: true },
+        child: { type: Boolean, reflect: true },
     }
 
     static styles = [
@@ -21,20 +22,60 @@ class TodoItem extends LitElement {
             :host {
                 display: block;
                 border: 1px solid var(--line);
-                border-radius: 9px;
+                border-radius: 10px;
                 background: var(--card);
                 transition: box-shadow 150ms;
             }
 
             :host([open]) {
-                box-shadow: 0 8px 24px rgb(31 42 28 / 10%);
+                box-shadow: 0 6px 20px rgb(31 42 28 / 10%);
+            }
+
+            /* A subtask is a plain line of its parent. */
+            :host([child]) {
+                border: none;
+                border-top: 1px solid var(--line);
+                border-radius: 0;
+                background: none;
+                box-shadow: none;
+            }
+
+            /* Where it will land. */
+            :host([carried]) {
+                border: 1px dashed var(--accent);
+                opacity: 0.45;
             }
 
             .row {
                 display: flex;
                 align-items: center;
-                gap: 8px;
-                padding: 1px 4px 1px 10px;
+                gap: 9px;
+                min-height: 38px;
+                padding: 0 4px 0 3px;
+            }
+
+            :host([child]) .row {
+                min-height: 30px;
+                padding: 0;
+            }
+
+            .row button.grip:not(.title) {
+                display: grid;
+                flex: none;
+                place-items: center;
+                align-self: stretch;
+                margin-right: -5px;
+                padding: 0 3px;
+                border: none;
+                background: none;
+                color: var(--muted);
+                opacity: 0.45;
+                cursor: grab;
+                touch-action: none;
+            }
+
+            .row .grip:hover {
+                opacity: 1;
             }
 
             input[type='checkbox'] {
@@ -42,8 +83,8 @@ class TodoItem extends LitElement {
                 appearance: none;
                 display: grid;
                 place-content: center;
-                width: 16px;
-                height: 16px;
+                width: 17px;
+                height: 17px;
                 min-height: 0;
                 padding: 0;
                 border: 2px solid var(--pale);
@@ -65,11 +106,19 @@ class TodoItem extends LitElement {
             .title {
                 flex: 1;
                 min-width: 0;
+                text-align: left;
+                overflow-wrap: anywhere;
+            }
+
+            /* The title stays where it was when it becomes editable. */
+            editable-text.title {
+                margin-left: -7px;
+            }
+
+            button.title {
                 padding: 3px 0;
                 border: none;
                 background: none;
-                text-align: left;
-                overflow-wrap: anywhere;
             }
 
             button.title:hover {
@@ -82,9 +131,17 @@ class TodoItem extends LitElement {
             }
 
             .count {
+                display: flex;
+                align-items: center;
+                gap: 6px;
                 color: var(--muted);
-                font-size: 13px;
+                font-size: 12px;
                 white-space: nowrap;
+            }
+
+            .row button:not(.title) {
+                padding: 2px 6px;
+                line-height: 1.4;
             }
 
             .star {
@@ -92,62 +149,91 @@ class TodoItem extends LitElement {
                 background: none;
                 color: var(--muted);
                 font-size: 15px;
-                line-height: 1.4;
-                padding: 2px 6px;
             }
 
             .star[aria-pressed='true'] {
                 color: #e6a100;
             }
 
-            .chevron {
-                padding: 2px 8px;
-            }
-
             .details {
                 display: flex;
                 flex-direction: column;
-                gap: 6px;
-                padding: 2px 10px 8px 34px;
+                gap: 2px;
+                padding: 0 8px 8px 45px;
             }
 
-            textarea {
-                min-height: 48px;
-                field-sizing: content;
+            :host([child]) .details {
+                padding: 0 0 4px 49px;
             }
 
-            todo-item {
-                border-radius: 7px;
+            /* A bar and grey letters tell a description from the subtasks. */
+            .details > editable-text {
+                margin-left: -6px;
+                padding-left: 4px;
+                border-left: 2px solid var(--pale);
+                color: var(--muted);
+                font-size: 12.5px;
             }
 
-            form input {
+            :host([child]) .details > editable-text {
+                margin-left: -12px;
+            }
+
+            .details > editable-text.empty {
+                border-color: transparent;
+                opacity: 0.7;
+            }
+
+            .add input {
                 width: 100%;
+                padding: 3px 6px;
+                border-color: transparent;
+                background: none;
+                font-size: 13px;
+            }
+
+            .add input:focus {
+                border-color: var(--pale);
+                background: #fff;
+            }
+
+            .add {
+                margin-left: -7px;
+            }
+
+            column-grid:not(:empty) + .add {
+                border-top: 1px solid var(--line);
+                padding-top: 2px;
             }
 
             footer {
                 display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 8px;
+                justify-content: flex-end;
+                gap: 2px;
             }
 
-            footer button,
-            footer select {
-                padding: 2px 8px;
-                font-size: 12px;
+            /* Dragging to the menu moves a to-do, fingers get a list instead. */
+            select {
+                display: none;
             }
 
-            .meta {
-                flex: 1;
-                min-width: 160px;
-                color: var(--muted);
-                font-size: 12px;
-            }
-
-            @media (max-width: 500px) {
-                .details {
-                    padding-left: 10px;
+            @media (pointer: coarse) {
+                select {
+                    display: block;
+                    margin-right: auto;
                 }
+            }
+
+            .tool {
+                display: grid;
+                place-items: center;
+                width: 28px;
+                height: 26px;
+                min-height: 0;
+            }
+
+            footer .tool {
+                padding: 0;
             }
         `,
     ]
@@ -156,8 +242,8 @@ class TodoItem extends LitElement {
         super()
         this.subtasks = []
         this.open = false
-        this.history = false
-        this.addEventListener('sort-todo', (event) => this.sort(event))
+        this.child = false
+        this.reorder = new Reorder(this)
     }
 
     get path() {
@@ -165,6 +251,9 @@ class TodoItem extends LitElement {
     }
 
     willUpdate(changed) {
+        if (changed.has('subtasks')) {
+            this.reorder.forget()
+        }
         if (changed.has('target') && [this.todo, ...this.subtasks].some((todo) => todo.id === this.target)) {
             this.reveal()
         }
@@ -186,8 +275,6 @@ class TodoItem extends LitElement {
 
     reveal() {
         this.open = true
-        // Remembers when it was read.
-        call('GET', this.path).catch(() => {})
     }
 
     tick(event) {
@@ -204,27 +291,18 @@ class TodoItem extends LitElement {
         save()
     }
 
-    edit() {
-        const title = this.renderRoot.querySelector('input.title').value.trim()
-        const description = this.renderRoot.querySelector('textarea').value
+    edit(changes) {
+        const { title, description } = this.todo
+        change(this, 'PUT', this.path, { title, description, ...changes })
+    }
 
+    // On Enter, and when the field is left.
+    add({ target }) {
+        const title = target.value.trim()
         if (title) {
-            change(this, 'PUT', this.path, { title, description })
+            change(this, 'POST', 'todos', { parentId: this.todo.id, title })
         }
-    }
-
-    add(event) {
-        event.preventDefault()
-        change(this, 'POST', 'todos', { parentId: this.todo.id, title: new FormData(event.target).get('title') })
-        event.target.reset()
-    }
-
-    move(event) {
-        const spaceId = Number(event.target.value)
-        if (spaceId) {
-            change(this, 'PUT', `${this.path}/place`, { spaceId })
-        }
-        event.target.value = ''
+        target.value = ''
     }
 
     askToDelete() {
@@ -236,37 +314,16 @@ class TodoItem extends LitElement {
         })
     }
 
-    // Only the subtasks are sorted here, the item itself by the page.
-    sort(event) {
-        const ids = this.subtasks.map((child) => child.id)
-        if (ids.includes(event.detail.from) && ids.includes(event.detail.to)) {
-            event.stopPropagation()
-            change(this, 'PUT', 'todos/order', { ids: moved(ids, event.detail.from, event.detail.to) })
-        }
-    }
-
     render() {
-        const drag = sortable(this, 'todo', this.todo.id)
-
         return html`
-            <div
-                class="row ${this.todo.done ? 'done' : ''}"
-                draggable=${this.open ? 'false' : 'true'}
-                @dragstart=${drag.start}
-                @dragover=${drag.over}
-                @drop=${drag.drop}
-            >
+            <div class="row ${this.todo.done ? 'done' : ''}">
+                <button class="grip" title="Drag to move" aria-label="Drag to move" @pointerdown=${(event) => carry(event, this)}>
+                    ${icons.grip}
+                </button>
                 <input type="checkbox" aria-label="Done" .checked=${live(!!this.todo.done)} @change=${this.tick} />
                 ${this.renderTitle()} ${this.renderCount()}
-                <button
-                    class="star"
-                    aria-label="Star"
-                    aria-pressed=${this.todo.starred}
-                    @click=${() => change(this, 'PUT', `${this.path}/star`, { starred: !this.todo.starred })}
-                >
-                    ${this.todo.starred ? '★' : '☆'}
-                </button>
-                <button class="quiet chevron" aria-label="Details" aria-expanded=${this.open} @click=${this.toggle}>${this.open ? '▴' : '▾'}</button>
+                ${this.todo.parentId ? this.renderSubtaskTools() : this.renderStar()}
+                <button class="quiet" aria-label="Details" aria-expanded=${this.open} @click=${this.toggle}>${this.open ? '▴' : '▾'}</button>
             </div>
             ${this.open ? this.renderDetails() : ''}
         `
@@ -278,50 +335,97 @@ class TodoItem extends LitElement {
         }
 
         return html`
-            <input class="title" aria-label="Title" .value=${this.todo.title} @change=${this.edit} />
+            <editable-text
+                class="title"
+                placeholder="Title"
+                required
+                .value=${this.todo.title}
+                @commit=${({ detail }) => this.edit({ title: detail })}
+            ></editable-text>
         `
     }
 
     renderCount() {
         const done = this.subtasks.filter((child) => child.done).length
-        const note = !this.open && this.todo.description ? '≡ ' : ''
 
-        return html`<span class="count">${note}${this.subtasks.length ? `${done}/${this.subtasks.length}` : ''}</span>`
+        return html`
+            <span class="count">
+                ${!this.open && this.todo.description ? html`<span title="Has a description">${icons.note}</span>` : ''}
+                ${this.subtasks.length ? `${done}/${this.subtasks.length}` : ''}
+            </span>
+        `
+    }
+
+    renderStar() {
+        return html`
+            <button
+                class="star"
+                aria-label="Star"
+                aria-pressed=${this.todo.starred}
+                @click=${() => change(this, 'PUT', `${this.path}/star`, { starred: !this.todo.starred })}
+            >
+                ${this.todo.starred ? '★' : '☆'}
+            </button>
+        `
+    }
+
+    move(event) {
+        change(this, 'PUT', `${this.path}/place`, { spaceId: Number(event.target.value) })
+        event.target.value = ''
+    }
+
+    // A subtask is only deleted, it goes to the archive with its parent.
+    renderSubtaskTools() {
+        return this.open ? this.renderDeleteButton() : ''
+    }
+
+    renderDeleteButton() {
+        return html`<button class="quiet danger tool" title="Delete" aria-label="Delete" @click=${this.askToDelete}>${icons.trash}</button>`
     }
 
     renderDetails() {
         return html`
             <div class="details">
-                <textarea
-                    aria-label="Description"
-                    placeholder="Description"
+                <editable-text
+                    class=${this.todo.description ? '' : 'empty'}
+                    multiline
+                    placeholder="Add a description"
                     .value=${this.todo.description}
-                    @change=${this.edit}
-                ></textarea>
-                ${this.todo.parentId ? '' : this.renderSubtasks()}
-                ${this.history ? this.renderVersions() : ''}
-                <footer>
-                    <span class="meta">${this.renderDates()}</span>
-                    <button aria-pressed=${this.history} @click=${() => (this.history = !this.history)}>History</button>
-                    ${this.renderMove()}
-                    <button @click=${() => change(this, 'POST', `${this.path}/archive`)}>Archive</button>
-                    <button class="danger" @click=${this.askToDelete}>Delete</button>
-                </footer>
+                    @commit=${({ detail }) => this.edit({ description: detail })}
+                ></editable-text>
+                ${this.todo.parentId ? this.renderMove() : html`${this.renderSubtasks()} ${this.renderFooter()}`}
             </div>
+        `
+    }
+
+    renderFooter() {
+        return html`
+            <footer>
+                ${this.renderMove()}
+                <button class="quiet tool" title="Archive" aria-label="Archive" @click=${() => change(this, 'POST', `${this.path}/archive`)}>
+                    ${icons.archive}
+                </button>
+                ${this.renderDeleteButton()}
+            </footer>
         `
     }
 
     renderSubtasks() {
         return html`
-            ${repeat(
-                this.subtasks,
+            <column-grid list>${repeat(
+                this.reorder.arrange(this.subtasks),
                 (child) => child.id,
                 (child) =>
-                    html`<todo-item .todo=${child} .target=${this.target} .spaces=${this.spaces} .users=${this.users}></todo-item>`,
-            )}
-            <form @submit=${this.add}>
-                <input name="title" placeholder="+ Add a subtask" required autocomplete="off" />
-            </form>
+                    html`<todo-item child .todo=${child} .target=${this.target} .spaces=${this.spaces}></todo-item>`,
+            )}</column-grid>
+            <div class="add">
+                <input
+                    placeholder="+ Add a subtask"
+                    autocomplete="off"
+                    @change=${this.add}
+                    @keydown=${(event) => event.key === 'Escape' && (event.target.value = '')}
+                />
+            </div>
         `
     }
 
@@ -337,26 +441,6 @@ class TodoItem extends LitElement {
                   </select>
               `
             : ''
-    }
-
-    renderDates() {
-        const { created, createdBy, updated, updatedBy, done, doneBy } = this.todo
-
-        return html`
-            Created ${day(created)}${byUser(this.users, createdBy)}
-            ${updated !== created ? html`· Edited ${day(updated)}${byUser(this.users, updatedBy)}` : ''}
-            ${done ? html`· Done ${day(done)}${byUser(this.users, doneBy)}` : ''}
-        `
-    }
-
-    renderVersions() {
-        return html`
-            <todo-history
-                .todo=${this.todo}
-                .users=${this.users}
-                @restore-text=${({ detail }) => change(this, 'PUT', this.path, detail)}
-            ></todo-history>
-        `
     }
 }
 

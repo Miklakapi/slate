@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"time"
 )
 
 const selectTodos = `
@@ -11,12 +12,11 @@ const selectTodos = `
 	       COALESCE((SELECT title FROM todos AS parent WHERE parent.id = todos.parent_id), ''),
 	       title, description,
 	       EXISTS (SELECT 1 FROM stars WHERE todo_id = todos.id AND user_id = ?1),
-	       created, updated, done, archived, opened,
-	       created_by, updated_by, COALESCE(done_by, 0), COALESCE(archived_by, 0)
+	       done, archived
 	FROM todos `
 
 // AddTodo puts a to-do at the end of its space. With a parent it takes the space of the parent.
-func (s Store) AddTodo(todo Todo, by Stamp) (int64, error) {
+func (s Store) AddTodo(todo Todo, at time.Time) (int64, error) {
 	title := strings.TrimSpace(todo.Title)
 	if title == "" {
 		return 0, ErrNoTitle
@@ -41,9 +41,9 @@ func (s Store) AddTodo(todo Todo, by Stamp) (int64, error) {
 		}
 
 		result, err := tx.Exec(`
-			INSERT INTO todos (space_id, parent_id, title, description, position, created, created_by, updated, updated_by)
-			SELECT ?1, NULLIF(?2, 0), ?3, ?4, COALESCE(MAX(position), 0) + 1, ?5, ?6, ?5, ?6 FROM todos`,
-			todo.SpaceID, todo.ParentID, title, todo.Description, by.At.Unix(), by.User)
+			INSERT INTO todos (space_id, parent_id, title, description, position, updated)
+			SELECT ?, NULLIF(?, 0), ?, ?, COALESCE(MAX(position), 0) + 1, ? FROM todos`,
+			todo.SpaceID, todo.ParentID, title, todo.Description, at.Unix())
 		if err != nil {
 			return err
 		}
@@ -62,7 +62,7 @@ func (s Store) Todos(user, spaceID int64) ([]Todo, error) {
 
 // Starred are the to-dos of all spaces that the user works on.
 func (s Store) Starred(user int64) ([]Todo, error) {
-	return s.list(user, `WHERE id IN (SELECT todo_id FROM stars WHERE user_id = ?1) AND archived = 0 ORDER BY space_id, position, id`)
+	return s.list(user, `WHERE id IN (SELECT todo_id FROM stars WHERE user_id = ?1) AND parent_id IS NULL AND archived = 0 ORDER BY space_id, position, id`)
 }
 
 // Recent are the last added or edited ones.
@@ -70,63 +70,30 @@ func (s Store) Recent(user int64, limit int) ([]Todo, error) {
 	return s.list(user, `WHERE archived = 0 ORDER BY updated DESC, id DESC LIMIT ?2`, limit)
 }
 
-// OpenTodo returns a to-do, also an archived one, and remembers that it was read.
-func (s Store) OpenTodo(id int64, by Stamp) (Todo, error) {
-	if _, err := s.db.Exec(`UPDATE todos SET opened = ? WHERE id = ?`, by.At.Unix(), id); err != nil {
-		return Todo{}, err
-	}
-
-	return find(s.db, by.User, id)
+// Todo is one to-do, also an archived one.
+func (s Store) Todo(user, id int64) (Todo, error) {
+	return find(s.db, user, id)
 }
 
-// EditTodo changes the text and keeps the previous one.
-func (s Store) EditTodo(id int64, title, description string, by Stamp) error {
+// EditTodo changes the text.
+func (s Store) EditTodo(id int64, title, description string, at time.Time) error {
 	title = strings.TrimSpace(title)
 	if title == "" {
 		return ErrNoTitle
 	}
 
-	return s.inTransaction(func(tx *sql.Tx) error {
-		old, err := active(tx, id)
-		if err != nil || (old.Title == title && old.Description == description) {
-			return err
-		}
-
-		if _, err := tx.Exec(`INSERT INTO versions (todo_id, title, description, replaced, replaced_by) VALUES (?, ?, ?, ?, ?)`,
-			id, old.Title, old.Description, by.At.Unix(), by.User); err != nil {
-			return err
-		}
-
-		_, err = tx.Exec(`UPDATE todos SET title = ?, description = ?, updated = ?, updated_by = ? WHERE id = ?`,
-			title, description, by.At.Unix(), by.User, id)
+	old, err := active(s.db, id)
+	if err != nil || (old.Title == title && old.Description == description) {
 		return err
-	})
-}
-
-// Versions are the previous texts of a to-do, the newest first.
-func (s Store) Versions(id int64) ([]Version, error) {
-	rows, err := s.db.Query(`SELECT title, description, replaced, replaced_by FROM versions WHERE todo_id = ? ORDER BY id DESC`, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	versions := []Version{}
-	for rows.Next() {
-		var version Version
-		var replaced int64
-		if err := rows.Scan(&version.Title, &version.Description, &replaced, &version.ReplacedBy); err != nil {
-			return nil, err
-		}
-		version.Replaced = toTime(replaced)
-		versions = append(versions, version)
 	}
 
-	return versions, rows.Err()
+	_, err = s.db.Exec(`UPDATE todos SET title = ?, description = ?, updated = ? WHERE id = ?`,
+		title, description, at.Unix(), id)
+	return err
 }
 
 // SetDone ticks a to-do with all its children. Unticking a child unticks its parent.
-func (s Store) SetDone(id int64, done bool, by Stamp) error {
+func (s Store) SetDone(id int64, done bool) error {
 	return s.inTransaction(func(tx *sql.Tx) error {
 		if _, err := active(tx, id); err != nil {
 			return err
@@ -136,15 +103,18 @@ func (s Store) SetDone(id int64, done bool, by Stamp) error {
 			return reopen(tx, id)
 		}
 
-		_, err := tx.Exec(`UPDATE todos SET done = ?1, done_by = ?2 WHERE (id = ?3 OR parent_id = ?3) AND done = 0 AND archived = 0`,
-			by.At.Unix(), by.User, id)
+		_, err := tx.Exec(`UPDATE todos SET done = 1 WHERE (id = ?1 OR parent_id = ?1) AND archived = 0`, id)
 		return err
 	})
 }
 
 func (s Store) SetStarred(user, id int64, starred bool) error {
-	if _, err := active(s.db, id); err != nil {
+	todo, err := active(s.db, id)
+	if err != nil {
 		return err
+	}
+	if starred && todo.ParentID != 0 {
+		return ErrSubtaskStar
 	}
 
 	query := `DELETE FROM stars WHERE user_id = ? AND todo_id = ?`
@@ -152,7 +122,7 @@ func (s Store) SetStarred(user, id int64, starred bool) error {
 		query = `INSERT OR IGNORE INTO stars (user_id, todo_id) VALUES (?, ?)`
 	}
 
-	_, err := s.db.Exec(query, user, id)
+	_, err = s.db.Exec(query, user, id)
 	return err
 }
 
@@ -179,7 +149,7 @@ func (s Store) MoveTodo(id, spaceID, parentID int64) error {
 			}
 
 			spaceID = parent.SpaceID
-			if todo.Done.IsZero() {
+			if !todo.Done {
 				if err := reopen(tx, parentID); err != nil {
 					return err
 				}
@@ -279,20 +249,17 @@ func hasSpace(db querier, id int64) error {
 
 // reopen unticks a to-do and its parent.
 func reopen(tx *sql.Tx, id int64) error {
-	_, err := tx.Exec(`UPDATE todos SET done = 0, done_by = NULL WHERE id = ?1 OR id = (SELECT parent_id FROM todos WHERE id = ?1)`, id)
+	_, err := tx.Exec(`UPDATE todos SET done = 0 WHERE id = ?1 OR id = (SELECT parent_id FROM todos WHERE id = ?1)`, id)
 	return err
 }
 
 func scanTodo(row interface{ Scan(...any) error }) (Todo, error) {
 	var todo Todo
-	var created, updated, done, archived, opened int64
+	var archived int64
 
 	err := row.Scan(&todo.ID, &todo.SpaceID, &todo.ParentID, &todo.ParentTitle, &todo.Title, &todo.Description, &todo.Starred,
-		&created, &updated, &done, &archived, &opened,
-		&todo.CreatedBy, &todo.UpdatedBy, &todo.DoneBy, &todo.ArchivedBy)
-
-	todo.Created, todo.Updated = toTime(created), toTime(updated)
-	todo.Done, todo.Archived, todo.Opened = toTime(done), toTime(archived), toTime(opened)
+		&todo.Done, &archived)
+	todo.Archived = toTime(archived)
 
 	return todo, err
 }

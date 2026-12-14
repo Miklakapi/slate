@@ -22,3 +22,26 @@ body {
         radial-gradient(60% 50% at 60% 100%, #fcebd5 0%, transparent 100%), #f6f8f5;
     background-attachment: fixed;
 }
+
+/* What follows the pointer while a to-do is carried. */
+.carried {
+    position: fixed;
+    z-index: 10;
+    top: 0;
+    left: 0;
+    max-width: 260px;
+    padding: 5px 12px;
+    overflow: hidden;
+    border: 1px solid #b5d3a8;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgb(31 42 28 / 18%);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
+body:has(> .carried) {
+    cursor: grabbing;
+    user-select: none;
+}

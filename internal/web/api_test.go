@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,13 +23,18 @@ func call(t *testing.T, h http.Handler, access *http.Cookie, method, path, body 
 	return response.Body.String()
 }
 
+func isReadme(todo store.Todo) bool {
+	return todo.Title == "README"
+}
+
 func TestTodos(t *testing.T) {
 	h, access, _ := setUp(t)
 
 	call(t, h, access, "POST", "/api/spaces", `{"name": "Coding", "color": "#b6d7a8"}`, 200)
 	call(t, h, access, "POST", "/api/todos", `{"spaceId": 1, "title": "Slate"}`, 200)
 	call(t, h, access, "POST", "/api/todos", `{"parentId": 1, "title": "README"}`, 200)
-	call(t, h, access, "PUT", "/api/todos/2/star", `{"starred": true}`, 204)
+	call(t, h, access, "PUT", "/api/todos/1/star", `{"starred": true}`, 204)
+	call(t, h, access, "PUT", "/api/todos/2/star", `{"starred": true}`, 400)
 	call(t, h, access, "PUT", "/api/todos/2/done", `{"done": true}`, 204)
 
 	var dashboard struct{ Starred, Recent []store.Todo }
@@ -38,8 +44,8 @@ func TestTodos(t *testing.T) {
 	if len(dashboard.Recent) != 2 || len(dashboard.Starred) != 1 {
 		t.Fatalf("dashboard = %+v", dashboard)
 	}
-	if star := dashboard.Starred[0]; star.ParentTitle != "Slate" || star.Done.IsZero() || star.DoneBy != 1 {
-		t.Errorf("starred = %+v", star)
+	if child := dashboard.Recent[slices.IndexFunc(dashboard.Recent, isReadme)]; child.ParentTitle != "Slate" || !child.Done {
+		t.Errorf("recent child = %+v", child)
 	}
 
 	call(t, h, access, "POST", "/api/todos/1/archive", "", 204)

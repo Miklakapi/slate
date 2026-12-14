@@ -74,7 +74,6 @@ func routes(mux *http.ServeMux, db store.Store, l login, e *events) {
 	mux.HandleFunc("GET /api/todos/{id}", l.require(read(t.show)))
 	mux.HandleFunc("PUT /api/todos/{id}", l.require(e.change(t.edit)))
 	mux.HandleFunc("DELETE /api/todos/{id}", l.require(e.change(t.remove)))
-	mux.HandleFunc("GET /api/todos/{id}/versions", l.require(read(t.versions)))
 	mux.HandleFunc("PUT /api/todos/{id}/done", l.require(e.change(t.done)))
 	mux.HandleFunc("PUT /api/todos/{id}/star", l.require(e.change(t.star)))
 	mux.HandleFunc("PUT /api/todos/{id}/place", l.require(e.change(t.move)))

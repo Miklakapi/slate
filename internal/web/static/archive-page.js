@@ -1,13 +1,10 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
-import { call } from './api.js'
-import { byUser, change, day, emit } from './html.js'
+import { change, emit } from './html.js'
 import { colors, controls, glass, page } from './styles.js'
-import './todo-history.js'
 
 class ArchivePage extends LitElement {
     static properties = {
         spaces: { attribute: false },
-        users: { attribute: false },
         todos: { attribute: false },
         search: { state: true },
         opened: { state: true },
@@ -51,10 +48,6 @@ class ArchivePage extends LitElement {
 
     open(id) {
         this.opened = this.opened === id ? 0 : id
-        if (this.opened) {
-            // Remembers when it was read.
-            call('GET', `todos/${id}`).catch(() => {})
-        }
     }
 
     askToDelete(todo) {
@@ -105,11 +98,10 @@ class ArchivePage extends LitElement {
             <div class="card" data-color=${space?.color}>
                 <div class="row">
                     <span class="dot"></span>
-                    <button class="title" aria-expanded=${this.opened === todo.id} @click=${() => this.open(todo.id)}>
+                    <button class="title ${todo.done ? 'done' : ''}" aria-expanded=${this.opened === todo.id} @click=${() => this.open(todo.id)}>
                         ${todo.title}
                     </button>
                     <span class="context">${space?.name}${todo.parentTitle ? ` · ${todo.parentTitle}` : ''}</span>
-                    <span class="context">${day(todo.archived)}</span>
                 </div>
                 ${this.opened === todo.id ? this.renderDetails(todo) : ''}
             </div>
@@ -122,11 +114,7 @@ class ArchivePage extends LitElement {
         return html`
             <div class="details">${todo.description ? html`<div class="description">${todo.description}</div>` : ''}${children.map(
                     (child) => html`<div>${child.done ? '✓' : '○'} ${child.title}</div>`,
-                )}<span class="context">
-                    Created ${day(todo.created)}${byUser(this.users, todo.createdBy)}
-                    ${todo.done ? html`· Done ${day(todo.done)}${byUser(this.users, todo.doneBy)}` : '· Not done'}
-                    · Archived${byUser(this.users, todo.archivedBy)}
-                </span><todo-history .todo=${todo} .users=${this.users}></todo-history>
+                )}
                 <footer>
                     <button @click=${() => change(this, 'POST', `todos/${todo.id}/restore`)}>Restore</button>
                     <button class="danger" @click=${() => this.askToDelete(todo)}>Delete</button>

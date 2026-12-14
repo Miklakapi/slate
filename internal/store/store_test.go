@@ -8,10 +8,9 @@ import (
 	"time"
 )
 
-// The first user is the admin that every database has.
 var (
-	monday  = Stamp{User: 1, At: time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)}
-	tuesday = Stamp{User: 1, At: monday.At.Add(24 * time.Hour)}
+	monday  = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	tuesday = monday.Add(24 * time.Hour)
 )
 
 // open returns a database with one space.
@@ -97,37 +96,40 @@ func TestDoneFollowsTheTree(t *testing.T) {
 	slate := add(t, db, space, 0, "Slate")
 	readme := add(t, db, space, slate, "README")
 
-	must(t, db.SetDone(slate, true, monday))
-	if read(t, db, readme).Done.IsZero() {
+	must(t, db.SetDone(slate, true))
+	if !read(t, db, readme).Done {
 		t.Error("the child of a done to-do is not done")
 	}
 
-	must(t, db.SetDone(readme, false, monday))
-	if !read(t, db, slate).Done.IsZero() {
+	must(t, db.SetDone(readme, false))
+	if read(t, db, slate).Done {
 		t.Error("the parent of an unfinished child is done")
 	}
 
-	must(t, db.SetDone(slate, true, monday))
+	must(t, db.SetDone(slate, true))
 	add(t, db, space, slate, "Tests")
-	if !read(t, db, slate).Done.IsZero() {
+	if read(t, db, slate).Done {
 		t.Error("the parent of a new child is done")
 	}
 }
 
-func TestEditKeepsThePreviousText(t *testing.T) {
+func TestRecentAreTheLastEdited(t *testing.T) {
 	db, space := open(t)
-	id := add(t, db, space, 0, "Slate")
+	slate := add(t, db, space, 0, "Slate")
+	add(t, db, space, 0, "Oil")
 
-	must(t, db.EditTodo(id, "Slate", "Finish it", tuesday))
-	must(t, db.EditTodo(id, "Slate", "Finish it", tuesday))
-
-	versions, err := db.Versions(id)
-	must(t, err)
-	if len(versions) != 1 || versions[0].Description != "" {
-		t.Errorf("versions = %+v", versions)
+	recent := func() []string {
+		list, err := db.Recent(1, 10)
+		return titles(t, list, err)
 	}
-	if todo := read(t, db, id); !todo.Updated.Equal(tuesday.At) || !todo.Created.Equal(monday.At) {
-		t.Errorf("dates = %v, %v", todo.Created, todo.Updated)
+
+	must(t, db.EditTodo(slate, "Slate", "", tuesday))
+	if got := recent(); !slices.Equal(got, []string{"Oil", "Slate"}) {
+		t.Errorf("an edit that changes nothing counts: %v", got)
+	}
+	must(t, db.EditTodo(slate, "Slate", "Finish it", tuesday))
+	if got := recent(); !slices.Equal(got, []string{"Slate", "Oil"}) {
+		t.Errorf("recent = %v", got)
 	}
 }
 
@@ -137,8 +139,8 @@ func TestWipeKeepsTheProgressOfUnfinished(t *testing.T) {
 	readme := add(t, db, space, slate, "README")
 	add(t, db, space, slate, "Tests")
 	oil := add(t, db, space, 0, "Oil")
-	must(t, db.SetDone(readme, true, monday))
-	must(t, db.SetDone(oil, true, monday))
+	must(t, db.SetDone(readme, true))
+	must(t, db.SetDone(oil, true))
 
 	must(t, db.Wipe(space, monday))
 
@@ -159,18 +161,13 @@ func TestArchiveIsNotChanged(t *testing.T) {
 
 	for name, err := range map[string]error{
 		"edit": db.EditTodo(id, "New", "", tuesday),
-		"done": db.SetDone(id, true, tuesday),
+		"done": db.SetDone(id, true),
 		"star": db.SetStarred(1, id, true),
 		"move": db.MoveTodo(id, space, 0),
 	} {
 		if !errors.Is(err, ErrNotFound) {
 			t.Errorf("%s of an archived to-do: %v", name, err)
 		}
-	}
-
-	todo, err := db.OpenTodo(id, tuesday)
-	if must(t, err); !todo.Opened.Equal(tuesday.At) {
-		t.Errorf("opened = %v", todo.Opened)
 	}
 }
 
@@ -201,15 +198,11 @@ func TestDeleteIsForGood(t *testing.T) {
 	db, space := open(t)
 	slate := add(t, db, space, 0, "Slate")
 	readme := add(t, db, space, slate, "README")
-	must(t, db.EditTodo(readme, "Readme", "", monday))
 
 	must(t, db.DeleteTodo(slate))
 
 	if _, err := find(db.db, 1, readme); !errors.Is(err, ErrNotFound) {
 		t.Errorf("the child stayed: %v", err)
-	}
-	if versions, err := db.Versions(readme); err != nil || len(versions) != 0 {
-		t.Errorf("the history stayed: %v %v", versions, err)
 	}
 }
 
@@ -229,26 +222,6 @@ func TestRemovingASpaceNeedsItsName(t *testing.T) {
 	}
 }
 
-func TestEveryChangeHasItsAuthor(t *testing.T) {
-	db, space := open(t)
-	addGuest(t, db)
-	guest := Stamp{User: 2, At: tuesday.At}
-	id := add(t, db, space, 0, "Slate")
-
-	must(t, db.EditTodo(id, "Slate", "Finish it", guest))
-	must(t, db.SetDone(id, true, guest))
-	must(t, db.Archive(id, monday))
-
-	todo := read(t, db, id)
-	if todo.CreatedBy != 1 || todo.UpdatedBy != 2 || todo.DoneBy != 2 || todo.ArchivedBy != 1 {
-		t.Errorf("authors = %+v", todo)
-	}
-	versions, err := db.Versions(id)
-	if must(t, err); versions[0].ReplacedBy != 2 {
-		t.Errorf("version = %+v", versions[0])
-	}
-}
-
 func TestStarsAreOwn(t *testing.T) {
 	db, space := open(t)
 	addGuest(t, db)
@@ -263,6 +236,15 @@ func TestStarsAreOwn(t *testing.T) {
 	theirs, err := db.Todos(2, space)
 	if must(t, err); theirs[0].Starred {
 		t.Error("another user sees my star")
+	}
+}
+
+func TestSubtasksAreNotStarred(t *testing.T) {
+	db, space := open(t)
+	id := add(t, db, space, add(t, db, space, 0, "Slate"), "README")
+
+	if err := db.SetStarred(1, id, true); !errors.Is(err, ErrSubtaskStar) {
+		t.Errorf("starring a subtask: %v", err)
 	}
 }
 

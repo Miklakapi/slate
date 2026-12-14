@@ -16,7 +16,6 @@ CREATE TABLE IF NOT EXISTS spaces (
     position INTEGER NOT NULL
 );
 
--- Times are Unix seconds, 0 means it has not happened.
 CREATE TABLE IF NOT EXISTS todos (
     id          INTEGER PRIMARY KEY AUTOINCREMENT, -- Never reused, also after a delete.
     space_id    INTEGER NOT NULL REFERENCES spaces (id),
@@ -24,25 +23,9 @@ CREATE TABLE IF NOT EXISTS todos (
     title       TEXT    NOT NULL,
     description TEXT    NOT NULL,
     position    INTEGER NOT NULL,
-    created     INTEGER NOT NULL,
-    created_by  INTEGER NOT NULL REFERENCES users (id),
-    updated     INTEGER NOT NULL, -- The last change of the text.
-    updated_by  INTEGER NOT NULL REFERENCES users (id),
     done        INTEGER NOT NULL DEFAULT 0,
-    done_by     INTEGER REFERENCES users (id),
-    archived    INTEGER NOT NULL DEFAULT 0,
-    archived_by INTEGER REFERENCES users (id),
-    opened      INTEGER NOT NULL DEFAULT 0 -- The last time it was read.
-);
-
--- What the text of a to-do was before an edit.
-CREATE TABLE IF NOT EXISTS versions (
-    id          INTEGER PRIMARY KEY,
-    todo_id     INTEGER NOT NULL REFERENCES todos (id) ON DELETE CASCADE,
-    title       TEXT    NOT NULL,
-    description TEXT    NOT NULL,
-    replaced    INTEGER NOT NULL,
-    replaced_by INTEGER NOT NULL REFERENCES users (id)
+    updated     INTEGER NOT NULL, -- When the text last changed, in Unix seconds.
+    archived    INTEGER NOT NULL DEFAULT 0 -- When it was archived, 0 if it was not.
 );
 
 -- Everybody sees the same to-dos, but stars their own.

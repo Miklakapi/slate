@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/Miklakapi/slate/internal/store"
 )
@@ -34,7 +33,7 @@ func answer(w http.ResponseWriter, body any, err error) {
 	var reason invalid
 
 	switch {
-	case errors.As(err, &reason), errors.Is(err, store.ErrNoTitle), errors.Is(err, store.ErrTooDeep), errors.Is(err, store.ErrWrongName):
+	case errors.As(err, &reason), errors.Is(err, store.ErrNoTitle), errors.Is(err, store.ErrTooDeep), errors.Is(err, store.ErrSubtaskStar), errors.Is(err, store.ErrWrongName):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, store.ErrNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
@@ -78,8 +77,4 @@ func input[T any](r *http.Request) (int64, T, error) {
 	}
 
 	return id, given, err
-}
-
-func stamp(user store.User) store.Stamp {
-	return store.Stamp{User: user.ID, At: time.Now()}
 }

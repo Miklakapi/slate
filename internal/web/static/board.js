@@ -52,7 +52,6 @@ class SlateBoard extends LitElement {
             }
 
             .content {
-                max-width: 820px;
                 margin: 0 auto;
             }
 
@@ -245,7 +244,7 @@ class SlateBoard extends LitElement {
             return html`<dashboard-page .spaces=${this.spaces} .dashboard=${data}></dashboard-page>`
         }
         if (page === 'archive') {
-            return html`<archive-page .spaces=${this.spaces} .users=${this.users} .todos=${data}></archive-page>`
+            return html`<archive-page .spaces=${this.spaces} .todos=${data}></archive-page>`
         }
         if (page === 'settings') {
             return html`<settings-page .me=${this.me} .spaces=${this.spaces} .users=${this.users}></settings-page>`
@@ -256,7 +255,6 @@ class SlateBoard extends LitElement {
                 .space=${this.spaces.find((space) => String(space.id) === page)}
                 .spaces=${this.spaces}
                 .todos=${data}
-                .users=${this.users}
                 .target=${todo}
             ></space-page>
         `

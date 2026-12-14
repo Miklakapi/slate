@@ -32,8 +32,3 @@ export const sortable = (element, kind, id) => ({
         }
     },
 })
-
-// Who did it is named only when there is somebody else it could have been.
-export const byUser = (users, id) => (users.length > 1 ? ` by ${users.find((user) => user.id === id)?.username}` : '')
-
-export const day = (time) => new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })

@@ -115,6 +115,12 @@ export const colors = css`
 
 // What the pages share: a header, sections and rows.
 export const page = css`
+    :host {
+        display: block;
+        max-width: 820px;
+        margin: 0 auto;
+    }
+
     header {
         display: flex;
         flex-wrap: wrap;

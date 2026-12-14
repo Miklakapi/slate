@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/Miklakapi/slate/internal/store"
 )
@@ -52,11 +53,11 @@ func (s spaces) remove(r *http.Request, _ store.User) (any, error) {
 	return nil, s.store.RemoveSpace(id, given.Name)
 }
 
-func (s spaces) wipe(r *http.Request, user store.User) (any, error) {
+func (s spaces) wipe(r *http.Request, _ store.User) (any, error) {
 	id, err := pathID(r)
 	if err != nil {
 		return nil, err
 	}
 
-	return nil, s.store.Wipe(id, stamp(user))
+	return nil, s.store.Wipe(id, time.Now())
 }

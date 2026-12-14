@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/Miklakapi/slate/internal/store"
 )
@@ -38,26 +39,16 @@ func (t todos) archived(_ *http.Request, user store.User) (any, error) {
 	return t.store.Archived(user.ID)
 }
 
-// show also marks the to-do as read.
 func (t todos) show(r *http.Request, user store.User) (any, error) {
 	id, err := pathID(r)
 	if err != nil {
 		return nil, err
 	}
 
-	return t.store.OpenTodo(id, stamp(user))
+	return t.store.Todo(user.ID, id)
 }
 
-func (t todos) versions(r *http.Request, _ store.User) (any, error) {
-	id, err := pathID(r)
-	if err != nil {
-		return nil, err
-	}
-
-	return t.store.Versions(id)
-}
-
-func (t todos) add(r *http.Request, user store.User) (any, error) {
+func (t todos) add(r *http.Request, _ store.User) (any, error) {
 	given, err := decode[struct {
 		textFields
 		placeFields
@@ -71,27 +62,27 @@ func (t todos) add(r *http.Request, user store.User) (any, error) {
 		ParentID:    given.ParentID,
 		Title:       given.Title,
 		Description: given.Description,
-	}, stamp(user))
+	}, time.Now())
 
 	return created{id}, err
 }
 
-func (t todos) edit(r *http.Request, user store.User) (any, error) {
+func (t todos) edit(r *http.Request, _ store.User) (any, error) {
 	id, given, err := input[textFields](r)
 	if err != nil {
 		return nil, err
 	}
 
-	return nil, t.store.EditTodo(id, given.Title, given.Description, stamp(user))
+	return nil, t.store.EditTodo(id, given.Title, given.Description, time.Now())
 }
 
-func (t todos) done(r *http.Request, user store.User) (any, error) {
+func (t todos) done(r *http.Request, _ store.User) (any, error) {
 	id, given, err := input[struct{ Done bool }](r)
 	if err != nil {
 		return nil, err
 	}
 
-	return nil, t.store.SetDone(id, given.Done, stamp(user))
+	return nil, t.store.SetDone(id, given.Done)
 }
 
 func (t todos) star(r *http.Request, user store.User) (any, error) {
@@ -121,13 +112,13 @@ func (t todos) reorder(r *http.Request, _ store.User) (any, error) {
 	return nil, t.store.ReorderTodos(given.IDs)
 }
 
-func (t todos) archive(r *http.Request, user store.User) (any, error) {
+func (t todos) archive(r *http.Request, _ store.User) (any, error) {
 	id, err := pathID(r)
 	if err != nil {
 		return nil, err
 	}
 
-	return nil, t.store.Archive(id, stamp(user))
+	return nil, t.store.Archive(id, time.Now())
 }
 
 func (t todos) restore(r *http.Request, _ store.User) (any, error) {

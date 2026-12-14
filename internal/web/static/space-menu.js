@@ -55,6 +55,11 @@ class SpaceMenu extends LitElement {
                 background: rgb(255 255 255 / 60%);
             }
 
+            /* A to-do carried over it would move here. */
+            a.over {
+                background: var(--pale);
+            }
+
             a[aria-current='page'] {
                 background: #fff;
                 box-shadow: 0 2px 8px rgb(31 42 28 / 8%);
@@ -155,6 +160,7 @@ class SpaceMenu extends LitElement {
         return html`
             <a
                 href="#${id}"
+                data-space=${id}
                 data-color=${color}
                 aria-current=${String(id) === this.current ? 'page' : 'false'}
                 draggable="true"

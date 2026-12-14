@@ -1,6 +1,8 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
-import { change, moved } from './html.js'
+import { Reorder } from './drag.js'
+import { change } from './html.js'
 import { colors, controls, glass } from './styles.js'
+import './column-grid.js'
 import './todo-item.js'
 
 class SpacePage extends LitElement {
@@ -8,7 +10,6 @@ class SpacePage extends LitElement {
         space: { attribute: false },
         spaces: { attribute: false },
         todos: { attribute: false },
-        users: { attribute: false },
         target: { attribute: false },
     }
 
@@ -17,28 +18,37 @@ class SpacePage extends LitElement {
         glass,
         colors,
         css`
+            :host {
+                display: block;
+                max-width: 1500px;
+                margin: 0 auto;
+            }
+
             header {
                 position: sticky;
                 z-index: 1;
                 top: 0;
                 display: flex;
-                flex-direction: column;
-                gap: 8px;
-                padding: 10px;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 10px 20px;
+                padding: 8px 8px 8px 14px;
             }
 
             h1 {
                 display: flex;
                 align-items: center;
                 gap: 8px;
-                margin: 0 2px;
+                margin: 0;
                 font-size: 17px;
                 overflow-wrap: anywhere;
             }
 
             form {
                 display: flex;
+                flex: 1;
                 gap: 8px;
+                min-width: 240px;
             }
 
             input {
@@ -46,21 +56,22 @@ class SpacePage extends LitElement {
                 min-width: 0;
             }
 
-            section {
-                display: flex;
-                flex-direction: column;
-                gap: 3px;
+            column-grid {
                 margin-top: 8px;
             }
 
             h2 {
                 display: flex;
                 align-items: center;
-                justify-content: space-between;
-                margin: 4px 4px 2px;
+                gap: 10px;
+                margin: 16px 4px 0;
                 color: var(--muted);
                 font-size: 13px;
-                font-weight: 600;
+            }
+
+            h2 button {
+                padding: 1px 10px;
+                font-size: 12px;
             }
 
             p {
@@ -73,7 +84,13 @@ class SpacePage extends LitElement {
 
     constructor() {
         super()
-        this.addEventListener('sort-todo', ({ detail }) => this.sort(detail))
+        this.reorder = new Reorder(this)
+    }
+
+    willUpdate(changed) {
+        if (changed.has('todos')) {
+            this.reorder.forget()
+        }
     }
 
     add(event) {
@@ -83,15 +100,8 @@ class SpacePage extends LitElement {
         event.target.reset()
     }
 
-    sort({ from, to }) {
-        const ids = this.todos.filter((todo) => !todo.parentId).map((todo) => todo.id)
-        if (ids.includes(from)) {
-            change(this, 'PUT', 'todos/order', { ids: moved(ids, from, to) })
-        }
-    }
-
     render() {
-        const top = this.todos.filter((todo) => !todo.parentId)
+        const top = this.reorder.arrange(this.todos.filter((todo) => !todo.parentId))
         const open = top.filter((todo) => !todo.done)
         const done = top.filter((todo) => todo.done)
 
@@ -103,7 +113,7 @@ class SpacePage extends LitElement {
                     <button class="primary">Add</button>
                 </form>
             </header>
-            <section>${this.renderTodos(open)}</section>
+            <column-grid>${this.renderTodos(open)}</column-grid>
             ${done.length ? this.renderDone(done) : ''}
             ${top.length ? '' : html`<p>Wipe it clean.</p>`}
         `
@@ -111,15 +121,13 @@ class SpacePage extends LitElement {
 
     renderDone(done) {
         return html`
-            <section>
-                <h2>
-                    Done (${done.length})
-                    <button title="Move the done to-dos to the archive" @click=${() => change(this, 'POST', `spaces/${this.space.id}/wipe`)}>
-                        Wipe
-                    </button>
-                </h2>
-                ${this.renderTodos(done)}
-            </section>
+            <h2>
+                Done (${done.length})
+                <button title="Move the done to-dos to the archive" @click=${() => change(this, 'POST', `spaces/${this.space.id}/wipe`)}>
+                    Wipe
+                </button>
+            </h2>
+            <column-grid>${this.renderTodos(done)}</column-grid>
         `
     }
 
@@ -133,7 +141,6 @@ class SpacePage extends LitElement {
                     .target=${this.target}
                     .subtasks=${this.todos.filter((child) => child.parentId === todo.id)}
                     .spaces=${this.spaces}
-                    .users=${this.users}
                 ></todo-item>
             `,
         )
