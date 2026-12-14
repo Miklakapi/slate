@@ -1,8 +1,13 @@
 CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     username      TEXT    NOT NULL UNIQUE COLLATE NOCASE,
-    password_hash BLOB    NOT NULL -- Empty after a reset, until a new password is set.
+    password_hash BLOB    NOT NULL, -- Empty means nobody can log in.
+    temporary     INTEGER NOT NULL DEFAULT 0, -- Set by the admin, the user has to change it.
+    archived      INTEGER NOT NULL DEFAULT 0
 );
+
+-- The admin is there from the start, the first visit sets its password.
+INSERT OR IGNORE INTO users (id, username, password_hash) VALUES (1, 'admin', x'');
 
 CREATE TABLE IF NOT EXISTS spaces (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,

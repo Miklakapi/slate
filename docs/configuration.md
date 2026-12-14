@@ -32,11 +32,13 @@ log:
 
 Behind a reverse proxy set `trusted_proxies`, otherwise every visitor has the address of the proxy and one block stops them all.
 
-## Login
+## Users
 
-There is one account, created on the first visit. Until then anybody who reaches the page can create it, so do it right after the installation. A password has 8 to 72 characters.
+The first visit sets the password of the `admin` account. Until then anybody who reaches the page can set it, so do it right after the installation.
 
-If you forget it, run `slate --reset-password` and set the login again. Your to-dos stay.
+Only the admin adds users, resets their passwords and archives them. A user has to change the password the admin gave before doing anything else. Everybody can do everything with the to-dos.
+
+A password has 8 to 72 characters. If the admin forgets it, run `slate --reset-password` and set a new one.
 
 ## log
 

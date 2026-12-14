@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// The first user is the one that open creates.
+// The first user is the admin that every database has.
 var (
 	monday  = Stamp{User: 1, At: time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)}
 	tuesday = Stamp{User: 1, At: monday.At.Add(24 * time.Hour)}
@@ -22,9 +22,6 @@ func open(t *testing.T) (Store, int64) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-
-	_, err = db.CreateAccount("owner", []byte("hash"))
-	must(t, err)
 
 	space, err := db.AddSpace("Coding", "green")
 	must(t, err)
@@ -234,8 +231,7 @@ func TestRemovingASpaceNeedsItsName(t *testing.T) {
 
 func TestEveryChangeHasItsAuthor(t *testing.T) {
 	db, space := open(t)
-	_, err := db.db.Exec(`INSERT INTO users VALUES (2, 'guest', x'00')`)
-	must(t, err)
+	addGuest(t, db)
 	guest := Stamp{User: 2, At: tuesday.At}
 	id := add(t, db, space, 0, "Slate")
 
@@ -255,8 +251,7 @@ func TestEveryChangeHasItsAuthor(t *testing.T) {
 
 func TestStarsAreOwn(t *testing.T) {
 	db, space := open(t)
-	_, err := db.db.Exec(`INSERT INTO users VALUES (2, 'guest', x'00')`)
-	must(t, err)
+	addGuest(t, db)
 	id := add(t, db, space, 0, "Slate")
 
 	must(t, db.SetStarred(1, id, true))
@@ -271,16 +266,67 @@ func TestStarsAreOwn(t *testing.T) {
 	}
 }
 
-func TestResetKeepsTheUser(t *testing.T) {
+func addGuest(t *testing.T, db Store) int64 {
+	t.Helper()
+	id, err := db.AddUser("guest", []byte("temporary"))
+	must(t, err)
+	return id
+}
+
+func TestAdminIsSetUpOnce(t *testing.T) {
 	db, _ := open(t)
 
-	if _, err := db.CreateAccount("other", []byte("hash")); !errors.Is(err, ErrAccountExists) {
-		t.Errorf("a second account: %v", err)
+	if ready, err := db.AdminReady(); err != nil || ready {
+		t.Fatalf("a new database: %v, %v", ready, err)
 	}
-	must(t, db.ResetPasswords())
+	admin, err := db.SetUpAdmin([]byte("hash"))
+	if must(t, err); !admin.Admin() || admin.Username != "admin" || admin.Temporary {
+		t.Errorf("admin = %+v", admin)
+	}
+	if _, err := db.SetUpAdmin([]byte("other")); !errors.Is(err, ErrAdminReady) {
+		t.Errorf("a second setup: %v", err)
+	}
 
-	user, err := db.CreateAccount("renamed", []byte("new"))
-	if must(t, err); user.ID != 1 {
-		t.Errorf("after a reset: %+v", user)
+	must(t, db.ResetAdmin())
+
+	_, err = db.SetUpAdmin([]byte("new"))
+	must(t, err)
+}
+
+func TestArchivedUserCannotLogIn(t *testing.T) {
+	db, _ := open(t)
+	guest := addGuest(t, db)
+
+	if _, err := db.AddUser("Guest", []byte("x")); !errors.Is(err, ErrNameTaken) {
+		t.Errorf("a taken name: %v", err)
+	}
+	must(t, db.ArchiveUser(guest))
+
+	user, err := db.User(guest)
+	if must(t, err); !user.Archived || len(user.PasswordHash) != 0 {
+		t.Errorf("archived = %+v", user)
+	}
+	if err := db.ResetPassword(guest, []byte("x")); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a password for an archived user: %v", err)
+	}
+
+	must(t, db.RestoreUser(guest, []byte("x")))
+
+	user, err = db.User(guest)
+	if must(t, err); user.Archived || !user.Temporary {
+		t.Errorf("restored = %+v", user)
+	}
+}
+
+func TestAdminCannotBeArchived(t *testing.T) {
+	db, _ := open(t)
+
+	for name, err := range map[string]error{
+		"archive": db.ArchiveUser(AdminID),
+		"reset":   db.ResetPassword(AdminID, []byte("x")),
+	} {
+		if !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s of the admin: %v", name, err)
+		}
 	}
 }

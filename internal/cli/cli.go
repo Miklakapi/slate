@@ -22,7 +22,7 @@ func ParseFlags() (CLI, error) {
 	flag.BoolVar(&cfg.Version, "version", false, "Show version and exit")
 	flag.BoolVar(&cfg.Version, "v", false, "Shorthand for --version")
 
-	flag.BoolVar(&cfg.ResetPassword, "reset-password", false, "Remove the password, so the next visit sets a new one")
+	flag.BoolVar(&cfg.ResetPassword, "reset-password", false, "Remove the password of the admin, so the next visit sets a new one")
 
 	flag.Parse()
 

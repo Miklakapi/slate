@@ -21,7 +21,7 @@ type login struct {
 	tokens  tokens
 	guard   *guard
 	proxies []netip.Prefix
-	decoy   []byte // The hash checked for an unknown name.
+	decoy   []byte // The hash checked when there is none to check.
 }
 
 type credentials struct{ Username, Password string }
@@ -33,12 +33,13 @@ func (l login) logIn(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := l.store.UserByName(given.Username)
-	if errors.Is(err, store.ErrNotFound) {
-		// Checked all the same, so the time does not tell that the name is unknown.
-		user.PasswordHash = l.decoy
-	} else if err != nil {
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		fail(w, "not logged in", err)
 		return
+	}
+	// Checked all the same, so the time does not tell who can log in.
+	if len(user.PasswordHash) == 0 {
+		user.PasswordHash = l.decoy
 	}
 
 	if l.verify(w, r, user, given.Password, http.StatusUnauthorized) {
@@ -94,7 +95,8 @@ func (l login) logOut(w http.ResponseWriter, r *http.Request) {
 // userHandler answers a request of somebody who is logged in.
 type userHandler func(http.ResponseWriter, *http.Request, store.User)
 
-func (l login) require(next userHandler) http.HandlerFunc {
+// requireSession lets in who is logged in, also with a temporary password.
+func (l login) requireSession(next userHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, _, ok := l.tokens.read(r, accessToken)
 		if !ok {
@@ -104,6 +106,29 @@ func (l login) require(next userHandler) http.HandlerFunc {
 
 		next(w, r, user)
 	}
+}
+
+// require lets in who is logged in with a password of their own.
+func (l login) require(next userHandler) http.HandlerFunc {
+	return l.requireSession(func(w http.ResponseWriter, r *http.Request, user store.User) {
+		if user.Temporary {
+			http.Error(w, "change your password first", http.StatusForbidden)
+			return
+		}
+
+		next(w, r, user)
+	})
+}
+
+func (l login) requireAdmin(next userHandler) http.HandlerFunc {
+	return l.require(func(w http.ResponseWriter, r *http.Request, user store.User) {
+		if !user.Admin() {
+			http.Error(w, "only the admin can do this", http.StatusForbidden)
+			return
+		}
+
+		next(w, r, user)
+	})
 }
 
 // start gives the browser both tokens.

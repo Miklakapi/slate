@@ -1,10 +1,8 @@
 package web
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -13,28 +11,21 @@ import (
 
 const minPassword = 8
 
-// account tells the page whether to ask for a login or to create the account.
+// account tells the page whether the admin still needs a password.
 func (l login) account(w http.ResponseWriter, _ *http.Request) {
-	exists, err := l.store.HasAccount()
+	ready, err := l.store.AdminReady()
 	if err != nil {
 		fail(w, "account not read", err)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]bool{"exists": exists})
+	respond(w, map[string]bool{"ready": ready})
 }
 
-// createAccount works only once, on the first visit.
-func (l login) createAccount(w http.ResponseWriter, r *http.Request) {
-	given, ok := decode[credentials](w, r)
+// setUp works only while the admin has no password.
+func (l login) setUp(w http.ResponseWriter, r *http.Request) {
+	given, ok := decode[struct{ Password string }](w, r)
 	if !ok {
-		return
-	}
-
-	username := strings.TrimSpace(given.Username)
-	if username == "" {
-		http.Error(w, "a username is required", http.StatusBadRequest)
 		return
 	}
 	hash, ok := hashPassword(w, given.Password)
@@ -42,20 +33,29 @@ func (l login) createAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := l.store.CreateAccount(username, hash)
-	if errors.Is(err, store.ErrAccountExists) {
+	admin, err := l.store.SetUpAdmin(hash)
+	if errors.Is(err, store.ErrAdminReady) {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
 	if err != nil {
-		fail(w, "account not created", err)
+		fail(w, "password not set", err)
 		return
 	}
 
-	l.start(w, r, user)
+	l.start(w, r, admin)
 }
 
-// changePassword logs out every other browser.
+// me tells the page who is logged in.
+func (l login) me(w http.ResponseWriter, _ *http.Request, user store.User) {
+	respond(w, map[string]any{
+		"id":        user.ID,
+		"username":  user.Username,
+		"admin":     user.Admin(),
+		"temporary": user.Temporary,
+	})
+}
+
 func (l login) changePassword(w http.ResponseWriter, r *http.Request, user store.User) {
 	given, ok := decode[struct{ Password, NewPassword string }](w, r)
 	if !ok {
@@ -67,11 +67,15 @@ func (l login) changePassword(w http.ResponseWriter, r *http.Request, user store
 		return
 	}
 
+	if given.NewPassword == given.Password {
+		http.Error(w, "the new password is the same", http.StatusBadRequest)
+		return
+	}
 	hash, ok := hashPassword(w, given.NewPassword)
 	if !ok {
 		return
 	}
-	if err := l.store.SetPasswordHash(user.ID, hash); err != nil {
+	if err := l.store.ChangePassword(user.ID, hash); err != nil {
 		fail(w, "password not changed", err)
 		return
 	}

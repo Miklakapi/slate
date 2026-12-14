@@ -11,13 +11,23 @@ var (
 	ErrTooDeep   = errors.New("a to-do with a parent cannot have children")
 	ErrWrongName = errors.New("the name does not match")
 
-	ErrAccountExists = errors.New("the account already exists")
+	ErrAdminReady = errors.New("the admin already has a password")
+	ErrNameTaken  = errors.New("the username is taken")
 )
 
 type User struct {
 	ID           int64
 	Username     string
 	PasswordHash []byte
+	Temporary    bool // The password has to be changed.
+	Archived     bool
+}
+
+// AdminID is the user who manages the others.
+const AdminID = 1
+
+func (u User) Admin() bool {
+	return u.ID == AdminID
 }
 
 // Stamp is who changes something, and when.

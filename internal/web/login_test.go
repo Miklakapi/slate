@@ -12,7 +12,10 @@ import (
 	"github.com/Miklakapi/slate/internal/store"
 )
 
-const owner = `{"username": "admin", "password": "correct horse"}`
+const (
+	owner  = `{"username": "admin", "password": "correct horse"}`
+	choice = `{"password": "correct horse"}`
+)
 
 func handler(t *testing.T) (http.Handler, store.Store) {
 	t.Helper()
@@ -53,7 +56,7 @@ func session(t *testing.T, response *httptest.ResponseRecorder) (*http.Cookie, *
 func setUp(t *testing.T) (http.Handler, *http.Cookie, *http.Cookie) {
 	t.Helper()
 	h, _ := handler(t)
-	access, refresh := session(t, request(h, http.MethodPost, "/api/account", owner))
+	access, refresh := session(t, request(h, http.MethodPost, "/api/account", choice))
 	return h, access, refresh
 }
 
@@ -61,22 +64,60 @@ func refreshStatus(h http.Handler, cookies ...*http.Cookie) int {
 	return request(h, http.MethodPost, "/api/refresh", "", cookies...).Code
 }
 
-func TestAccountIsCreatedOnce(t *testing.T) {
+func TestAdminIsSetUpOnce(t *testing.T) {
 	h, _ := handler(t)
 
-	if body := request(h, http.MethodGet, "/api/account", "").Body.String(); body != "{\"exists\":false}\n" {
+	if body := request(h, http.MethodGet, "/api/account", "").Body.String(); body != "{\"ready\":false}\n" {
 		t.Errorf("before: %s", body)
 	}
-	if code := request(h, http.MethodPost, "/api/account", `{"username": "admin", "password": "short"}`).Code; code != 400 {
+	if code := request(h, http.MethodPost, "/api/login", owner).Code; code != 401 {
+		t.Errorf("a login before the setup: %d", code)
+	}
+	if code := request(h, http.MethodPost, "/api/account", `{"password": "short"}`).Code; code != 400 {
 		t.Errorf("a short password: %d", code)
 	}
 
-	session(t, request(h, http.MethodPost, "/api/account", owner))
+	session(t, request(h, http.MethodPost, "/api/account", choice))
 
-	if code := request(h, http.MethodPost, "/api/account", `{"username": "x", "password": "another one"}`).Code; code != 409 {
-		t.Errorf("a second account: %d", code)
+	if code := request(h, http.MethodPost, "/api/account", `{"password": "another one"}`).Code; code != 409 {
+		t.Errorf("a second setup: %d", code)
 	}
 	session(t, request(h, http.MethodPost, "/api/login", owner))
+}
+
+func TestNewUserChangesThePasswordFirst(t *testing.T) {
+	h, admin, _ := setUp(t)
+	const guest = `{"username": "guest", "password": "temporary one"}`
+
+	if code := request(h, http.MethodPost, "/api/users", guest, admin).Code; code != 204 {
+		t.Fatalf("add: %d", code)
+	}
+	access, _ := session(t, request(h, http.MethodPost, "/api/login", guest))
+
+	if code := request(h, http.MethodGet, "/api/users", "", access).Code; code != 403 {
+		t.Errorf("data with a temporary password: %d", code)
+	}
+	same := `{"password": "temporary one", "newPassword": "temporary one"}`
+	if code := request(h, http.MethodPut, "/api/account/password", same, access).Code; code != 400 {
+		t.Errorf("keeping the temporary password: %d", code)
+	}
+
+	own := `{"password": "temporary one", "newPassword": "only mine now"}`
+	fresh, _ := session(t, request(h, http.MethodPut, "/api/account/password", own, access))
+
+	if code := request(h, http.MethodGet, "/api/users", "", fresh).Code; code != 200 {
+		t.Errorf("data with an own password: %d", code)
+	}
+	if code := request(h, http.MethodPost, "/api/users", guest, fresh).Code; code != 403 {
+		t.Errorf("a user who is not the admin adds a user: %d", code)
+	}
+
+	if code := request(h, http.MethodDelete, "/api/users/2", "", admin).Code; code != 204 {
+		t.Fatalf("archive: %d", code)
+	}
+	if code := request(h, http.MethodGet, "/api/me", "", fresh).Code; code != 401 {
+		t.Errorf("an archived user: %d", code)
+	}
 }
 
 func TestCookies(t *testing.T) {

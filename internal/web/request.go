@@ -17,3 +17,8 @@ func decode[T any](w http.ResponseWriter, r *http.Request) (T, bool) {
 
 	return given, true
 }
+
+func respond(w http.ResponseWriter, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(body)
+}
