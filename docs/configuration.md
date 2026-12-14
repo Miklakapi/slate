@@ -1,6 +1,6 @@
 # Configuration
 
-Slate reads one YAML file, `/etc/slate.yaml`. Another file can be used with `--config`.
+Slate reads one YAML file, `/etc/slate.yaml`. Every option has a default, so the file can be left out. Another file can be used with `--config`.
 
 Unknown fields are errors. Restart Slate after a change.
 
@@ -38,7 +38,7 @@ The first visit sets the password of the `admin` account. Until then anybody who
 
 Only the admin adds users, resets their passwords and archives them. A user has to change the password the admin gave before doing anything else. Everybody can do everything with the to-dos.
 
-A password has 8 to 72 characters. If the admin forgets it, run `slate --reset-password` and set a new one.
+A password has 8 to 72 characters. If the admin forgets it, run `slate --reset-password` and set a new one. With Compose it is `docker compose exec slate slate --reset-password`.
 
 ## AI assistant
 

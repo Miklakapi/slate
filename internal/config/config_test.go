@@ -26,6 +26,12 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
+func TestAnAskedForFileHasToBeThere(t *testing.T) {
+	if _, err := Load(filepath.Join(t.TempDir(), "missing.yaml")); err == nil {
+		t.Error("a missing file was accepted")
+	}
+}
+
 func TestValidation(t *testing.T) {
 	tests := []struct {
 		content string

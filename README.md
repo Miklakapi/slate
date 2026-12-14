@@ -12,4 +12,5 @@ A small self-hosted to-do list, written in Go.
 
 ## Documentation
 
+- [Installation](docs/installation.md)
 - [Configuration](docs/configuration.md)

@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	_ "embed"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -28,6 +29,13 @@ type Store struct {
 }
 
 func Open(path string) (Store, error) {
+	// It holds password hashes and the key of the logins, so it is for its owner only.
+	file, err := os.OpenFile(path, os.O_CREATE, 0o600)
+	if err != nil {
+		return Store{}, fmt.Errorf("database: %w", err)
+	}
+	file.Close()
+
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return Store{}, fmt.Errorf("database: %w", err)
