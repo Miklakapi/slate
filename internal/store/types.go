@@ -6,10 +6,10 @@ import (
 )
 
 var (
-	ErrNotFound = errors.New("not found")
-	ErrNoTitle  = errors.New("a title is required")
-	ErrTooDeep  = errors.New("a to-do with a parent cannot have children")
-	ErrNotEmpty = errors.New("the space still has to-dos, also archived ones count")
+	ErrNotFound  = errors.New("not found")
+	ErrNoTitle   = errors.New("a title is required")
+	ErrTooDeep   = errors.New("a to-do with a parent cannot have children")
+	ErrWrongName = errors.New("the name does not match")
 )
 
 type Space struct {

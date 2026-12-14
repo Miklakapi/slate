@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"strings"
 )
 
@@ -62,17 +63,26 @@ func (s Store) ReorderSpaces(ids []int64) error {
 	})
 }
 
-// RemoveSpace removes only an empty space, so no to-do is lost with it.
-func (s Store) RemoveSpace(id int64) error {
+// RemoveSpace deletes a space with everything in it, for good. It asks for the name
+// of the space, so it cannot happen by accident.
+func (s Store) RemoveSpace(id int64, name string) error {
 	return s.inTransaction(func(tx *sql.Tx) error {
-		var used bool
-		if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM todos WHERE space_id = ?)`, id).Scan(&used); err != nil {
+		var actual string
+		err := tx.QueryRow(`SELECT name FROM spaces WHERE id = ?`, id).Scan(&actual)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
 			return err
 		}
-		if used {
-			return ErrNotEmpty
+		if name != actual {
+			return ErrWrongName
 		}
 
-		return changed(tx.Exec(`DELETE FROM spaces WHERE id = ?`, id))
+		if _, err := tx.Exec(`DELETE FROM todos WHERE space_id = ?`, id); err != nil {
+			return err
+		}
+		_, err = tx.Exec(`DELETE FROM spaces WHERE id = ?`, id)
+		return err
 	})
 }

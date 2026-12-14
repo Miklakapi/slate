@@ -202,10 +202,6 @@ func TestDeleteIsForGood(t *testing.T) {
 	readme := add(t, db, space, slate, "README")
 	must(t, db.EditTodo(readme, "Readme", "", monday))
 
-	if err := db.RemoveSpace(space); !errors.Is(err, ErrNotEmpty) {
-		t.Errorf("remove a space with to-dos: %v", err)
-	}
-
 	must(t, db.DeleteTodo(slate))
 
 	if _, err := find(db.db, readme); !errors.Is(err, ErrNotFound) {
@@ -214,5 +210,20 @@ func TestDeleteIsForGood(t *testing.T) {
 	if versions, err := db.Versions(readme); err != nil || len(versions) != 0 {
 		t.Errorf("the history stayed: %v %v", versions, err)
 	}
-	must(t, db.RemoveSpace(space))
+}
+
+func TestRemovingASpaceNeedsItsName(t *testing.T) {
+	db, space := open(t)
+	slate := add(t, db, space, 0, "Slate")
+	add(t, db, space, slate, "README")
+	must(t, db.Archive(slate, monday))
+
+	if err := db.RemoveSpace(space, "coding"); !errors.Is(err, ErrWrongName) {
+		t.Errorf("a wrong name: %v", err)
+	}
+	must(t, db.RemoveSpace(space, "Coding"))
+
+	if _, err := find(db.db, slate); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a to-do stayed: %v", err)
+	}
 }
