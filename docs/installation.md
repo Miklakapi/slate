@@ -27,7 +27,7 @@ On TrueNAS paste it into **Apps → Discover Apps → ⋮ → Install via YAML**
 
 Open port 8080 and set the password of `admin` right away, see [users](configuration.md#users).
 
-Everything is kept in the volume, so back it up. The container does not run as root: a folder mounted in place of the volume, and the config file, have to be accessible to the user `65532`.
+Everything is kept in the volume, so back it up. The container does not run as root: a folder mounted in place of the volume, and the config file, have to be accessible to the user `65532`. On TrueNAS, for a dataset owned by `apps`, add `user: "568:568"` to the service instead.
 
 ## Update
 
