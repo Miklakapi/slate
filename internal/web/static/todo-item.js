@@ -1,7 +1,8 @@
 import { LitElement, html, css, repeat, live } from './lit-all.min.js'
-import { change, day, emit, moved, sortable } from './html.js'
+import { byUser, change, day, emit, moved, sortable } from './html.js'
 import { call } from './api.js'
 import { controls } from './styles.js'
+import './todo-history.js'
 
 class TodoItem extends LitElement {
     static properties = {
@@ -10,6 +11,8 @@ class TodoItem extends LitElement {
         spaces: { attribute: false },
         users: { attribute: false },
         open: { type: Boolean, reflect: true },
+        target: { attribute: false }, // The ID of the to-do to show.
+        history: { state: true },
     }
 
     static styles = [
@@ -153,6 +156,7 @@ class TodoItem extends LitElement {
         super()
         this.subtasks = []
         this.open = false
+        this.history = false
         this.addEventListener('sort-todo', (event) => this.sort(event))
     }
 
@@ -160,12 +164,30 @@ class TodoItem extends LitElement {
         return `todos/${this.todo.id}`
     }
 
-    toggle() {
-        this.open = !this.open
-        if (this.open) {
-            // Remembers when it was read.
-            call('GET', this.path).catch(() => {})
+    willUpdate(changed) {
+        if (changed.has('target') && [this.todo, ...this.subtasks].some((todo) => todo.id === this.target)) {
+            this.reveal()
         }
+    }
+
+    updated(changed) {
+        if (changed.has('target') && this.target === this.todo.id) {
+            this.scrollIntoView({ block: 'nearest' })
+        }
+    }
+
+    toggle() {
+        if (this.open) {
+            this.open = false
+        } else {
+            this.reveal()
+        }
+    }
+
+    reveal() {
+        this.open = true
+        // Remembers when it was read.
+        call('GET', this.path).catch(() => {})
     }
 
     tick(event) {
@@ -209,6 +231,7 @@ class TodoItem extends LitElement {
         emit(this, 'ask', {
             title: `Delete “${this.todo.title}” for good?`,
             action: 'Delete',
+            danger: true,
             confirm: () => change(this, 'DELETE', this.path),
         })
     }
@@ -276,8 +299,10 @@ class TodoItem extends LitElement {
                     @change=${this.edit}
                 ></textarea>
                 ${this.todo.parentId ? '' : this.renderSubtasks()}
+                ${this.history ? this.renderVersions() : ''}
                 <footer>
-                    <span class="meta">${this.renderHistory()}</span>
+                    <span class="meta">${this.renderDates()}</span>
+                    <button aria-pressed=${this.history} @click=${() => (this.history = !this.history)}>History</button>
                     ${this.renderMove()}
                     <button @click=${() => change(this, 'POST', `${this.path}/archive`)}>Archive</button>
                     <button class="danger" @click=${this.askToDelete}>Delete</button>
@@ -291,7 +316,8 @@ class TodoItem extends LitElement {
             ${repeat(
                 this.subtasks,
                 (child) => child.id,
-                (child) => html`<todo-item .todo=${child} .spaces=${this.spaces} .users=${this.users}></todo-item>`,
+                (child) =>
+                    html`<todo-item .todo=${child} .target=${this.target} .spaces=${this.spaces} .users=${this.users}></todo-item>`,
             )}
             <form @submit=${this.add}>
                 <input name="title" placeholder="+ Add a subtask" required autocomplete="off" />
@@ -313,15 +339,23 @@ class TodoItem extends LitElement {
             : ''
     }
 
-    // Who did it is shown only when there is somebody else it could have been.
-    renderHistory() {
+    renderDates() {
         const { created, createdBy, updated, updatedBy, done, doneBy } = this.todo
-        const by = (id) => (this.users.length > 1 ? ` by ${this.users.find((user) => user.id === id)?.username}` : '')
 
         return html`
-            Created ${day(created)}${by(createdBy)}
-            ${updated !== created ? html`· Edited ${day(updated)}${by(updatedBy)}` : ''}
-            ${done ? html`· Done ${day(done)}${by(doneBy)}` : ''}
+            Created ${day(created)}${byUser(this.users, createdBy)}
+            ${updated !== created ? html`· Edited ${day(updated)}${byUser(this.users, updatedBy)}` : ''}
+            ${done ? html`· Done ${day(done)}${byUser(this.users, doneBy)}` : ''}
+        `
+    }
+
+    renderVersions() {
+        return html`
+            <todo-history
+                .todo=${this.todo}
+                .users=${this.users}
+                @restore-text=${({ detail }) => change(this, 'PUT', this.path, detail)}
+            ></todo-history>
         `
     }
 }

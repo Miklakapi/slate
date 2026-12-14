@@ -9,6 +9,7 @@ class SpacePage extends LitElement {
         spaces: { attribute: false },
         todos: { attribute: false },
         users: { attribute: false },
+        target: { attribute: false },
     }
 
     static styles = [
@@ -129,6 +130,7 @@ class SpacePage extends LitElement {
             (todo) => html`
                 <todo-item
                     .todo=${todo}
+                    .target=${this.target}
                     .subtasks=${this.todos.filter((child) => child.parentId === todo.id)}
                     .spaces=${this.spaces}
                     .users=${this.users}

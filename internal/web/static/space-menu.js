@@ -1,11 +1,12 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
 import { change, emit, sortable } from './html.js'
 import { colorNames, colors, controls, glass } from './styles.js'
+import './color-picker.js'
 
 class SpaceMenu extends LitElement {
     static properties = {
         spaces: { attribute: false },
-        current: { attribute: false },
+        current: {}, // The page or the ID of the space.
         me: { attribute: false },
         adding: { state: true },
         color: { state: true },
@@ -67,25 +68,6 @@ class SpaceMenu extends LitElement {
                 padding: 4px;
             }
 
-            .choices {
-                display: flex;
-                justify-content: space-between;
-            }
-
-            .choices button {
-                display: grid;
-                place-items: center;
-                width: 24px;
-                height: 24px;
-                min-height: 0;
-                padding: 0;
-                border-radius: 50%;
-            }
-
-            .choices button[aria-pressed='true'] {
-                border: 2px solid var(--accent);
-            }
-
             .dot {
                 display: inline-block;
             }
@@ -96,11 +78,23 @@ class SpaceMenu extends LitElement {
                 }
             }
 
+            .pages {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                margin-top: auto;
+            }
+
+            .glyph {
+                width: 10px;
+                color: var(--muted);
+                text-align: center;
+            }
+
             footer {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                margin-top: auto;
                 padding: 8px 4px 0;
                 color: var(--muted);
             }
@@ -129,17 +123,29 @@ class SpaceMenu extends LitElement {
         return html`
             <nav class="glass">
                 <div class="brand"><img src="logo.svg" alt="" width="22" height="22" /> Slate</div>
+                ${this.renderPage('dashboard', '⌂', 'Dashboard')}
                 ${repeat(
                     this.spaces,
                     (space) => space.id,
                     (space) => this.renderSpace(space),
                 )}
                 ${this.adding ? this.renderForm() : html`<button class="quiet" @click=${this.showForm}>+ New space</button>`}
+                <div class="pages">
+                    ${this.renderPage('archive', '▤', 'Archive')} ${this.renderPage('settings', '⚙', 'Settings')}
+                </div>
                 <footer>
                     <span>${this.me.username}</span>
                     <button class="quiet" @click=${() => emit(this, 'log-out')}>Log out</button>
                 </footer>
             </nav>
+        `
+    }
+
+    renderPage(page, glyph, label) {
+        return html`
+            <a href="#${page}" aria-current=${this.current === page ? 'page' : 'false'}>
+                <span class="glyph">${glyph}</span>${label}
+            </a>
         `
     }
 
@@ -150,7 +156,7 @@ class SpaceMenu extends LitElement {
             <a
                 href="#${id}"
                 data-color=${color}
-                aria-current=${id === this.current ? 'page' : 'false'}
+                aria-current=${String(id) === this.current ? 'page' : 'false'}
                 draggable="true"
                 @dragstart=${drag.start}
                 @dragover=${drag.over}
@@ -165,21 +171,7 @@ class SpaceMenu extends LitElement {
         return html`
             <form @submit=${this.add} @keydown=${(event) => event.key === 'Escape' && (this.adding = false)}>
                 <input name="name" placeholder="Name of the space" required autocomplete="off" />
-                <div class="choices">
-                    ${colorNames.map(
-                        (color) => html`
-                            <button
-                                type="button"
-                                data-color=${color}
-                                aria-label=${color}
-                                aria-pressed=${color === this.color}
-                                @click=${() => (this.color = color)}
-                            >
-                                <span class="dot"></span>
-                            </button>
-                        `,
-                    )}
-                </div>
+                <color-picker .value=${this.color} @pick=${({ detail }) => (this.color = detail)}></color-picker>
                 <button class="primary">Add space</button>
             </form>
         `

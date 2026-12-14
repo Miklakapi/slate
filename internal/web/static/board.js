@@ -2,12 +2,21 @@ import { LitElement, html, css } from './lit-all.min.js'
 import { call } from './api.js'
 import { moved } from './html.js'
 import { controls, glass } from './styles.js'
+import './archive-page.js'
 import './confirm-dialog.js'
+import './dashboard-page.js'
+import './settings-page.js'
 import './space-menu.js'
 import './space-page.js'
 
-// The space in the address after "#".
-const routeSpace = () => Number(location.hash.slice(1))
+// The address after "#": nothing or dashboard, archive, settings, a space, or a space/to-do.
+function currentRoute() {
+    const [page, todo] = location.hash.slice(1).split('/')
+    return { page: page || 'dashboard', todo: Number(todo) || 0 }
+}
+
+// Where the data of a page comes from. Any other page is the ID of a space.
+const sources = { dashboard: 'dashboard', archive: 'archive', settings: null }
 
 // The board keeps what the server has, and sends what the user changes.
 class SlateBoard extends LitElement {
@@ -15,8 +24,7 @@ class SlateBoard extends LitElement {
         me: { attribute: false },
         spaces: { state: true },
         users: { state: true },
-        todos: { state: true },
-        current: { state: true },
+        view: { state: true }, // The route on the screen, with its data.
         error: { state: true },
         menuOpen: { state: true },
     }
@@ -110,12 +118,12 @@ class SlateBoard extends LitElement {
         super()
         this.spaces = null
         this.users = []
-        this.todos = []
-        this.current = routeSpace()
+        this.view = null
+        this.route = currentRoute()
         this.error = ''
         this.menuOpen = false
         this.navigate = () => {
-            this.current = routeSpace()
+            this.route = currentRoute()
             this.menuOpen = false
             this.load()
         }
@@ -162,11 +170,15 @@ class SlateBoard extends LitElement {
 
         try {
             const [spaces, users] = await Promise.all([call('GET', 'spaces'), call('GET', 'users')])
-            const space = spaces.find((space) => space.id === this.current) ?? spaces[0]
-            const todos = space ? await call('GET', `spaces/${space.id}/todos`) : []
+
+            // A space that is gone leads to the dashboard.
+            const known = this.route.page in sources || spaces.some((space) => String(space.id) === this.route.page)
+            const route = known ? this.route : { page: 'dashboard', todo: 0 }
+            const source = route.page in sources ? sources[route.page] : `spaces/${route.page}/todos`
+            const data = source && (await call('GET', source))
 
             if (loading === this.loading) {
-                Object.assign(this, { spaces, users, todos, current: space?.id ?? 0 })
+                Object.assign(this, { spaces, users, view: { ...route, data } })
             }
         } catch (error) {
             this.fail('Cannot load', error)
@@ -204,30 +216,49 @@ class SlateBoard extends LitElement {
     }
 
     render() {
-        if (!this.spaces) {
+        if (!this.view) {
             return html`<main>${this.renderError()}</main>`
         }
-
-        const space = this.spaces.find((space) => space.id === this.current)
 
         return html`
             <space-menu
                 class=${this.menuOpen ? 'open' : ''}
                 .spaces=${this.spaces}
-                .current=${this.current}
+                .current=${this.view.page}
                 .me=${this.me}
             ></space-menu>
             <div class="shade ${this.menuOpen ? 'open' : ''}" @click=${() => (this.menuOpen = false)}></div>
             <main>
                 <div class="content">
                     <button class="menu" @click=${() => (this.menuOpen = true)}>☰ Spaces</button>
-                    ${this.renderError()}
-                    ${space
-                        ? html`<space-page .space=${space} .spaces=${this.spaces} .todos=${this.todos} .users=${this.users}></space-page>`
-                        : html`<p>Create your first space in the menu.</p>`}
+                    ${this.renderError()} ${this.renderPage()}
                 </div>
             </main>
             <confirm-dialog></confirm-dialog>
+        `
+    }
+
+    renderPage() {
+        const { page, todo, data } = this.view
+
+        if (page === 'dashboard') {
+            return html`<dashboard-page .spaces=${this.spaces} .dashboard=${data}></dashboard-page>`
+        }
+        if (page === 'archive') {
+            return html`<archive-page .spaces=${this.spaces} .users=${this.users} .todos=${data}></archive-page>`
+        }
+        if (page === 'settings') {
+            return html`<settings-page .me=${this.me} .spaces=${this.spaces} .users=${this.users}></settings-page>`
+        }
+
+        return html`
+            <space-page
+                .space=${this.spaces.find((space) => String(space.id) === page)}
+                .spaces=${this.spaces}
+                .todos=${data}
+                .users=${this.users}
+                .target=${todo}
+            ></space-page>
         `
     }
 

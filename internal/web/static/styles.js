@@ -112,3 +112,95 @@ export const colors = css`
         background: var(--color);
     }
 `
+
+// What the pages share: a header, sections and rows.
+export const page = css`
+    header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+    }
+
+    h1 {
+        margin: 0;
+        font-size: 17px;
+    }
+
+    section {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        margin-top: 8px;
+    }
+
+    h2 {
+        margin: 4px 4px 2px;
+        color: var(--muted);
+        font-size: 13px;
+    }
+
+    .card {
+        padding: 3px 4px 3px 10px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--card);
+    }
+
+    .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 26px;
+    }
+
+    .title {
+        flex: 1;
+        min-width: 0;
+        padding: 3px 0;
+        border: none;
+        background: none;
+        color: inherit;
+        text-align: left;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    button.title:hover {
+        background: none;
+    }
+
+    .done {
+        color: var(--muted);
+        text-decoration: line-through;
+    }
+
+    .context {
+        color: var(--muted);
+        font-size: 12px;
+    }
+
+    .row button:not(.title) {
+        padding: 2px 8px;
+        font-size: 12px;
+    }
+
+    .row .star {
+        border: none;
+        background: none;
+        color: var(--muted);
+        font-size: 15px;
+    }
+
+    .row .star[aria-pressed='true'] {
+        color: #e6a100;
+    }
+
+    .empty {
+        margin: 40px 0;
+        color: var(--muted);
+        text-align: center;
+    }
+`

@@ -4,6 +4,7 @@ import { controls } from './styles.js'
 class ConfirmDialog extends LitElement {
     static properties = {
         request: { state: true },
+        typed: { state: true },
     }
 
     static styles = [
@@ -29,6 +30,16 @@ class ConfirmDialog extends LitElement {
                 overflow-wrap: anywhere;
             }
 
+            input {
+                width: 100%;
+                margin-bottom: 16px;
+            }
+
+            button:disabled {
+                cursor: default;
+                opacity: 0.5;
+            }
+
             footer {
                 display: flex;
                 justify-content: flex-end;
@@ -37,8 +48,11 @@ class ConfirmDialog extends LitElement {
         `,
     ]
 
+    // A request may ask for a field, whose value goes to confirm. With mustType
+    // only that exact text lets through.
     async open(request) {
         this.request = request
+        this.typed = ''
         await this.updateComplete
         this.renderRoot.querySelector('dialog').showModal()
     }
@@ -47,20 +61,42 @@ class ConfirmDialog extends LitElement {
         this.renderRoot.querySelector('dialog').close()
     }
 
-    accept() {
+    accept(event) {
+        event.preventDefault()
         this.close()
-        this.request.confirm()
+        this.request.confirm(this.typed)
     }
 
     render() {
+        const { title, action, field, mustType, danger } = this.request ?? {}
+
         return html`
             <dialog>
-                <p>${this.request?.title}</p>
-                <footer>
-                    <button autofocus @click=${this.close}>Cancel</button>
-                    <button class="primary" @click=${this.accept}>${this.request?.action}</button>
-                </footer>
+                <form @submit=${this.accept}>
+                    <p>${title}</p>
+                    ${field ? this.renderField(field) : ''}
+                    <footer>
+                        <button type="button" ?autofocus=${!field} @click=${this.close}>Cancel</button>
+                        <button class=${danger ? 'danger' : 'primary'} ?disabled=${mustType !== undefined && this.typed !== mustType}>${action}</button>
+                    </footer>
+                </form>
             </dialog>
+        `
+    }
+
+    renderField({ type, label, minlength = 0 }) {
+        return html`
+            <input
+                type=${type}
+                aria-label=${label}
+                placeholder=${label}
+                minlength=${minlength}
+                autocomplete=${type === 'password' ? 'new-password' : 'off'}
+                required
+                autofocus
+                .value=${this.typed}
+                @input=${(event) => (this.typed = event.target.value)}
+            />
         `
     }
 }
