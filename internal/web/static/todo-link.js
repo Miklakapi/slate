@@ -27,9 +27,9 @@ class TodoLink extends LitElement {
                 text-decoration: none;
             }
 
-            /* A subtask has no star after it. */
-            .where:last-child {
-                margin-right: 9px;
+            /* A subtask keeps the room of a star, so the names stay in line. */
+            .star.absent {
+                visibility: hidden;
             }
 
             :host(:hover) {
@@ -40,21 +40,27 @@ class TodoLink extends LitElement {
 
     render() {
         const { id, spaceId, title, parentId, parentTitle, starred } = this.todo
-        const where = parentTitle ?? this.space?.name
+        // A subtask is told by its parent, any other to-do by its space.
+        const where = parentId ? `↳ ${parentTitle}` : this.space?.name
 
         return html`
             <div class="row">
                 <span class="dot" data-color=${this.space?.color}></span>
                 <a class="title" href="#${spaceId}/${id}">${title}</a>
                 <span class="where" title=${where}>${where}</span>
-                ${parentId ? '' : this.renderStar(id, starred)}
+                ${this.renderStar(id, starred)}
             </div>
         `
     }
 
     renderStar(id, starred) {
         return html`
-            <button class="star" aria-label="Star" aria-pressed=${starred} @click=${() => change(this, 'PUT', `todos/${id}/star`, { starred: !starred })}>
+            <button
+                class="star ${this.todo.parentId ? 'absent' : ''}"
+                aria-label="Star"
+                aria-pressed=${starred}
+                @click=${() => change(this, 'PUT', `todos/${id}/star`, { starred: !starred })}
+            >
                 ${starred ? '★' : '☆'}
             </button>
         `
