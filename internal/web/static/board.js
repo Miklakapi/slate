@@ -27,11 +27,11 @@ class SlateBoard extends LitElement {
         css`
             :host {
                 display: grid;
-                grid-template-columns: 240px minmax(0, 1fr);
-                gap: 12px;
+                grid-template-columns: 200px minmax(0, 1fr);
+                gap: 8px;
                 height: 100dvh;
                 box-sizing: border-box;
-                padding: 12px;
+                padding: 8px;
             }
 
             space-menu {
@@ -44,7 +44,7 @@ class SlateBoard extends LitElement {
             }
 
             .content {
-                max-width: 760px;
+                max-width: 820px;
                 margin: 0 auto;
             }
 

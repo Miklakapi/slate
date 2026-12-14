@@ -22,16 +22,16 @@ class SpacePage extends LitElement {
                 top: 0;
                 display: flex;
                 flex-direction: column;
-                gap: 12px;
-                padding: 16px;
+                gap: 8px;
+                padding: 10px;
             }
 
             h1 {
                 display: flex;
                 align-items: center;
-                gap: 12px;
-                margin: 0;
-                font-size: 22px;
+                gap: 8px;
+                margin: 0 2px;
+                font-size: 17px;
                 overflow-wrap: anywhere;
             }
 
@@ -48,15 +48,15 @@ class SpacePage extends LitElement {
             section {
                 display: flex;
                 flex-direction: column;
-                gap: 8px;
-                margin-top: 16px;
+                gap: 3px;
+                margin-top: 8px;
             }
 
             h2 {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                margin: 8px 4px 0;
+                margin: 4px 4px 2px;
                 color: var(--muted);
                 font-size: 13px;
                 font-weight: 600;

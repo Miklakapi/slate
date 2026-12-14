@@ -14,7 +14,7 @@ body {
     min-height: 100dvh;
     margin: 0;
     color: var(--text);
-    font: 15px/1.5 system-ui, sans-serif;
+    font: 14px/1.4 system-ui, sans-serif;
     /* Soft colour behind, so the glass has something to blur. */
     background:
         radial-gradient(60% 50% at 10% 10%, #d9ead3 0%, transparent 100%),

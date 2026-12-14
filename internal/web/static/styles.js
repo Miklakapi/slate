@@ -6,9 +6,9 @@ export const controls = css`
     input,
     textarea {
         box-sizing: border-box;
-        padding: 8px 14px;
+        padding: 4px 10px;
         border: 1px solid var(--line);
-        border-radius: 12px;
+        border-radius: 8px;
         background: var(--card);
         color: inherit;
         font: inherit;
@@ -53,6 +53,17 @@ export const controls = css`
         resize: vertical;
     }
 
+    /* Fingers need more room, and iOS zooms into inputs with a smaller font. */
+    @media (pointer: coarse) {
+        button,
+        select,
+        input,
+        textarea {
+            min-height: 36px;
+            font-size: 16px;
+        }
+    }
+
     :focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
@@ -62,7 +73,7 @@ export const controls = css`
 export const glass = css`
     .glass {
         border: 1px solid rgb(255 255 255 / 70%);
-        border-radius: 20px;
+        border-radius: 14px;
         background: var(--glass);
         box-shadow: 0 8px 32px rgb(31 42 28 / 8%);
         backdrop-filter: blur(24px) saturate(180%);

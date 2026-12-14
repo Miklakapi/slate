@@ -23,9 +23,9 @@ class SpaceMenu extends LitElement {
             nav {
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
+                gap: 2px;
                 width: 100%;
-                padding: 12px;
+                padding: 8px;
                 box-sizing: border-box;
                 overflow: auto;
             }
@@ -33,18 +33,18 @@ class SpaceMenu extends LitElement {
             .brand {
                 display: flex;
                 align-items: center;
-                gap: 10px;
-                padding: 4px 8px 16px;
-                font-size: 20px;
+                gap: 8px;
+                padding: 2px 8px 10px;
+                font-size: 17px;
                 font-weight: 700;
             }
 
             a {
                 display: flex;
                 align-items: center;
-                gap: 10px;
-                padding: 8px 12px;
-                border-radius: 12px;
+                gap: 8px;
+                padding: 4px 10px;
+                border-radius: 8px;
                 color: inherit;
                 text-decoration: none;
                 overflow-wrap: anywhere;
@@ -75,8 +75,9 @@ class SpaceMenu extends LitElement {
             .choices button {
                 display: grid;
                 place-items: center;
-                width: 30px;
-                height: 30px;
+                width: 24px;
+                height: 24px;
+                min-height: 0;
                 padding: 0;
                 border-radius: 50%;
             }
@@ -89,12 +90,18 @@ class SpaceMenu extends LitElement {
                 display: inline-block;
             }
 
+            @media (pointer: coarse) {
+                a {
+                    padding: 9px 10px;
+                }
+            }
+
             footer {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 margin-top: auto;
-                padding: 12px 8px 0;
+                padding: 8px 4px 0;
                 color: var(--muted);
             }
         `,
@@ -121,7 +128,7 @@ class SpaceMenu extends LitElement {
     render() {
         return html`
             <nav class="glass">
-                <div class="brand"><img src="logo.svg" alt="" width="28" height="28" /> Slate</div>
+                <div class="brand"><img src="logo.svg" alt="" width="22" height="22" /> Slate</div>
                 ${repeat(
                     this.spaces,
                     (space) => space.id,

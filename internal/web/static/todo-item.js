@@ -18,7 +18,7 @@ class TodoItem extends LitElement {
             :host {
                 display: block;
                 border: 1px solid var(--line);
-                border-radius: 16px;
+                border-radius: 9px;
                 background: var(--card);
                 transition: box-shadow 150ms;
             }
@@ -30,8 +30,8 @@ class TodoItem extends LitElement {
             .row {
                 display: flex;
                 align-items: center;
-                gap: 12px;
-                padding: 8px 8px 8px 14px;
+                gap: 8px;
+                padding: 1px 4px 1px 10px;
             }
 
             input[type='checkbox'] {
@@ -39,8 +39,9 @@ class TodoItem extends LitElement {
                 appearance: none;
                 display: grid;
                 place-content: center;
-                width: 22px;
-                height: 22px;
+                width: 16px;
+                height: 16px;
+                min-height: 0;
                 padding: 0;
                 border: 2px solid var(--pale);
                 border-radius: 50%;
@@ -55,13 +56,13 @@ class TodoItem extends LitElement {
             input[type='checkbox']:checked::after {
                 content: '✓';
                 color: #fff;
-                font-size: 13px;
+                font-size: 11px;
             }
 
             .title {
                 flex: 1;
                 min-width: 0;
-                padding: 4px 0;
+                padding: 3px 0;
                 border: none;
                 background: none;
                 text-align: left;
@@ -87,29 +88,33 @@ class TodoItem extends LitElement {
                 border: none;
                 background: none;
                 color: var(--muted);
-                font-size: 18px;
-                line-height: 1;
-                padding: 6px 8px;
+                font-size: 15px;
+                line-height: 1.4;
+                padding: 2px 6px;
             }
 
             .star[aria-pressed='true'] {
                 color: #e6a100;
             }
 
+            .chevron {
+                padding: 2px 8px;
+            }
+
             .details {
                 display: flex;
                 flex-direction: column;
-                gap: 10px;
-                padding: 0 14px 14px 48px;
+                gap: 6px;
+                padding: 2px 10px 8px 34px;
             }
 
             textarea {
-                min-height: 70px;
+                min-height: 48px;
                 field-sizing: content;
             }
 
             todo-item {
-                border-radius: 12px;
+                border-radius: 7px;
             }
 
             form input {
@@ -125,8 +130,8 @@ class TodoItem extends LitElement {
 
             footer button,
             footer select {
-                padding: 4px 10px;
-                font-size: 13px;
+                padding: 2px 8px;
+                font-size: 12px;
             }
 
             .meta {
@@ -138,7 +143,7 @@ class TodoItem extends LitElement {
 
             @media (max-width: 500px) {
                 .details {
-                    padding-left: 14px;
+                    padding-left: 10px;
                 }
             }
         `,
@@ -238,7 +243,7 @@ class TodoItem extends LitElement {
                 >
                     ${this.todo.starred ? '★' : '☆'}
                 </button>
-                <button class="quiet" aria-label="Details" aria-expanded=${this.open} @click=${this.toggle}>${this.open ? '▴' : '▾'}</button>
+                <button class="quiet chevron" aria-label="Details" aria-expanded=${this.open} @click=${this.toggle}>${this.open ? '▴' : '▾'}</button>
             </div>
             ${this.open ? this.renderDetails() : ''}
         `
