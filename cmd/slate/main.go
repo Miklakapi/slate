@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -89,7 +90,14 @@ func resetPassword(cfg config.Config) error {
 // serve answers until the context ends, and lets the requests in progress finish.
 func serve(ctx context.Context, address string, handler http.Handler) error {
 	// Requests are tiny, a slow one is not allowed to hold a connection.
-	server := &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
+	server := &http.Server{
+		Addr:              address,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		// The requests end with the program, so an open event stream does not hold up the stop.
+		BaseContext: func(net.Listener) context.Context { return ctx },
+	}
 
 	failed := make(chan error, 1)
 	go func() { failed <- server.ListenAndServe() }()

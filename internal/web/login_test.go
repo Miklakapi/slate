@@ -89,7 +89,7 @@ func TestNewUserChangesThePasswordFirst(t *testing.T) {
 	h, admin, _ := setUp(t)
 	const guest = `{"username": "guest", "password": "temporary one"}`
 
-	if code := request(h, http.MethodPost, "/api/users", guest, admin).Code; code != 204 {
+	if code := request(h, http.MethodPost, "/api/users", guest, admin).Code; code != 200 {
 		t.Fatalf("add: %d", code)
 	}
 	access, _ := session(t, request(h, http.MethodPost, "/api/login", guest))

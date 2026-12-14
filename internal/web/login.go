@@ -27,8 +27,9 @@ type login struct {
 type credentials struct{ Username, Password string }
 
 func (l login) logIn(w http.ResponseWriter, r *http.Request) {
-	given, ok := decode[credentials](w, r)
-	if !ok {
+	given, err := decode[credentials](r)
+	if err != nil {
+		answer(w, nil, err)
 		return
 	}
 

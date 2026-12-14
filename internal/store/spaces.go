@@ -17,7 +17,7 @@ func (s Store) AddSpace(name, color string) (int64, error) {
 		INSERT INTO spaces (name, color, position)
 		SELECT ?, ?, COALESCE(MAX(position), 0) + 1 FROM spaces`, name, color)
 	if err != nil {
-		return 0, err
+		return 0, named(err)
 	}
 
 	return result.LastInsertId()
@@ -30,7 +30,7 @@ func (s Store) Spaces() ([]Space, error) {
 	}
 	defer rows.Close()
 
-	var spaces []Space
+	spaces := []Space{}
 	for rows.Next() {
 		var space Space
 		if err := rows.Scan(&space.ID, &space.Name, &space.Color); err != nil {
@@ -48,7 +48,8 @@ func (s Store) EditSpace(space Space) error {
 		return ErrNoTitle
 	}
 
-	return changed(s.db.Exec(`UPDATE spaces SET name = ?, color = ? WHERE id = ?`, name, space.Color, space.ID))
+	result, err := s.db.Exec(`UPDATE spaces SET name = ?, color = ? WHERE id = ?`, name, space.Color, space.ID)
+	return changed(result, named(err))
 }
 
 // ReorderSpaces puts the spaces in the order of their IDs.

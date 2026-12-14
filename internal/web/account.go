@@ -19,27 +19,25 @@ func (l login) account(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 
-	respond(w, map[string]bool{"ready": ready})
+	answer(w, map[string]bool{"ready": ready}, nil)
 }
 
 // setUp works only while the admin has no password.
 func (l login) setUp(w http.ResponseWriter, r *http.Request) {
-	given, ok := decode[struct{ Password string }](w, r)
-	if !ok {
+	given, err := decode[struct{ Password string }](r)
+	if err != nil {
+		answer(w, nil, err)
 		return
 	}
-	hash, ok := hashPassword(w, given.Password)
-	if !ok {
+	hash, err := hashPassword(given.Password)
+	if err != nil {
+		answer(w, nil, err)
 		return
 	}
 
 	admin, err := l.store.SetUpAdmin(hash)
-	if errors.Is(err, store.ErrAdminReady) {
-		http.Error(w, err.Error(), http.StatusConflict)
-		return
-	}
 	if err != nil {
-		fail(w, "password not set", err)
+		answer(w, nil, err)
 		return
 	}
 
@@ -48,17 +46,18 @@ func (l login) setUp(w http.ResponseWriter, r *http.Request) {
 
 // me tells the page who is logged in.
 func (l login) me(w http.ResponseWriter, _ *http.Request, user store.User) {
-	respond(w, map[string]any{
+	answer(w, map[string]any{
 		"id":        user.ID,
 		"username":  user.Username,
 		"admin":     user.Admin(),
 		"temporary": user.Temporary,
-	})
+	}, nil)
 }
 
 func (l login) changePassword(w http.ResponseWriter, r *http.Request, user store.User) {
-	given, ok := decode[struct{ Password, NewPassword string }](w, r)
-	if !ok {
+	given, err := decode[struct{ Password, NewPassword string }](r)
+	if err != nil {
+		answer(w, nil, err)
 		return
 	}
 
@@ -68,11 +67,12 @@ func (l login) changePassword(w http.ResponseWriter, r *http.Request, user store
 	}
 
 	if given.NewPassword == given.Password {
-		http.Error(w, "the new password is the same", http.StatusBadRequest)
+		answer(w, nil, invalid("the new password is the same"))
 		return
 	}
-	hash, ok := hashPassword(w, given.NewPassword)
-	if !ok {
+	hash, err := hashPassword(given.NewPassword)
+	if err != nil {
+		answer(w, nil, err)
 		return
 	}
 	if err := l.store.ChangePassword(user.ID, hash); err != nil {
@@ -84,18 +84,15 @@ func (l login) changePassword(w http.ResponseWriter, r *http.Request, user store
 	l.start(w, r, user)
 }
 
-// hashPassword answers itself when the password cannot be used.
-func hashPassword(w http.ResponseWriter, password string) ([]byte, bool) {
+func hashPassword(password string) ([]byte, error) {
 	if len(password) < minPassword {
-		http.Error(w, "the password needs at least 8 characters", http.StatusBadRequest)
-		return nil, false
+		return nil, invalid("the password needs at least 8 characters")
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		http.Error(w, "the password is too long", http.StatusBadRequest)
-		return nil, false
+	if errors.Is(err, bcrypt.ErrPasswordTooLong) {
+		return nil, invalid("the password is too long")
 	}
 
-	return hash, true
+	return hash, err
 }

@@ -2,23 +2,84 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/Miklakapi/slate/internal/store"
 )
 
-const maxBody = 1 << 16
+// operation returns what to answer with, nil when there is nothing to say.
+type operation func(*http.Request, store.User) (any, error)
 
-// decode reads the JSON of a request, and answers itself when it cannot.
-func decode[T any](w http.ResponseWriter, r *http.Request) (T, bool) {
-	var given T
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&given); err != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
-		return given, false
-	}
+// invalid is a request that cannot be done, with the reason.
+type invalid string
 
-	return given, true
+func (e invalid) Error() string { return string(e) }
+
+type created struct {
+	ID int64 `json:"id"`
 }
 
-func respond(w http.ResponseWriter, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(body)
+// read answers a request that changes nothing.
+func read(do operation) userHandler {
+	return func(w http.ResponseWriter, r *http.Request, user store.User) {
+		body, err := do(r, user)
+		answer(w, body, err)
+	}
+}
+
+func answer(w http.ResponseWriter, body any, err error) {
+	var reason invalid
+
+	switch {
+	case errors.As(err, &reason), errors.Is(err, store.ErrNoTitle), errors.Is(err, store.ErrTooDeep), errors.Is(err, store.ErrWrongName):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	case errors.Is(err, store.ErrNotFound):
+		http.Error(w, err.Error(), http.StatusNotFound)
+	case errors.Is(err, store.ErrNameTaken), errors.Is(err, store.ErrAdminReady):
+		http.Error(w, err.Error(), http.StatusConflict)
+	case err != nil:
+		fail(w, "request failed", err)
+	case body == nil:
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(body)
+	}
+}
+
+func decode[T any](r *http.Request) (T, error) {
+	var given T
+	if err := json.NewDecoder(r.Body).Decode(&given); err != nil {
+		return given, invalid("invalid request")
+	}
+
+	return given, nil
+}
+
+func pathID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, invalid("invalid id")
+	}
+
+	return id, nil
+}
+
+// input reads the ID in the path and the body of a request.
+func input[T any](r *http.Request) (int64, T, error) {
+	var given T
+
+	id, err := pathID(r)
+	if err == nil {
+		given, err = decode[T](r)
+	}
+
+	return id, given, err
+}
+
+func stamp(user store.User) store.Stamp {
+	return store.Stamp{User: user.ID, At: time.Now()}
 }

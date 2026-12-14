@@ -12,7 +12,7 @@ var (
 	ErrWrongName = errors.New("the name does not match")
 
 	ErrAdminReady = errors.New("the admin already has a password")
-	ErrNameTaken  = errors.New("the username is taken")
+	ErrNameTaken  = errors.New("the name is taken")
 )
 
 type User struct {
@@ -37,27 +37,35 @@ type Stamp struct {
 }
 
 type Space struct {
-	ID    int64
-	Name  string
-	Color string
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
 }
 
 type Todo struct {
-	ID          int64
-	SpaceID     int64
-	ParentID    int64 // 0 means it has no parent.
-	Title       string
-	Description string
-	Starred     bool // By the user who asks.
+	ID          int64  `json:"id"`
+	SpaceID     int64  `json:"spaceId"`
+	ParentID    int64  `json:"parentId,omitzero"` // 0 means it has no parent.
+	ParentTitle string `json:"parentTitle,omitzero"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Starred     bool   `json:"starred"` // By the user who asks.
 
 	// A zero time or user means it has not happened.
-	Created, Updated, Done, Archived, Opened time.Time
-	CreatedBy, UpdatedBy, DoneBy, ArchivedBy int64
+	Created    time.Time `json:"created"`
+	Updated    time.Time `json:"updated"`
+	Done       time.Time `json:"done,omitzero"`
+	Archived   time.Time `json:"archived,omitzero"`
+	Opened     time.Time `json:"opened,omitzero"`
+	CreatedBy  int64     `json:"createdBy"`
+	UpdatedBy  int64     `json:"updatedBy"`
+	DoneBy     int64     `json:"doneBy,omitzero"`
+	ArchivedBy int64     `json:"archivedBy,omitzero"`
 }
 
 type Version struct {
-	Title       string
-	Description string
-	Replaced    time.Time
-	ReplacedBy  int64
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	Replaced    time.Time `json:"replaced"`
+	ReplacedBy  int64     `json:"replacedBy"`
 }

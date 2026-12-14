@@ -7,7 +7,9 @@ import (
 )
 
 const selectTodos = `
-	SELECT id, space_id, COALESCE(parent_id, 0), title, description,
+	SELECT id, space_id, COALESCE(parent_id, 0),
+	       COALESCE((SELECT title FROM todos AS parent WHERE parent.id = todos.parent_id), ''),
+	       title, description,
 	       EXISTS (SELECT 1 FROM stars WHERE todo_id = todos.id AND user_id = ?1),
 	       created, updated, done, archived, opened,
 	       created_by, updated_by, COALESCE(done_by, 0), COALESCE(archived_by, 0)
@@ -33,6 +35,9 @@ func (s Store) AddTodo(todo Todo, by Stamp) (int64, error) {
 			if err := reopen(tx, parent.ID); err != nil {
 				return err
 			}
+		}
+		if err := hasSpace(tx, todo.SpaceID); err != nil {
+			return err
 		}
 
 		result, err := tx.Exec(`
@@ -106,7 +111,7 @@ func (s Store) Versions(id int64) ([]Version, error) {
 	}
 	defer rows.Close()
 
-	var versions []Version
+	versions := []Version{}
 	for rows.Next() {
 		var version Version
 		var replaced int64
@@ -181,6 +186,10 @@ func (s Store) MoveTodo(id, spaceID, parentID int64) error {
 			}
 		}
 
+		if err := hasSpace(tx, spaceID); err != nil {
+			return err
+		}
+
 		if _, err := tx.Exec(`
 			UPDATE todos SET space_id = ?, parent_id = NULLIF(?, 0), position = (SELECT MAX(position) + 1 FROM todos)
 			WHERE id = ?`, spaceID, parentID, id); err != nil {
@@ -211,7 +220,7 @@ func (s Store) list(user int64, clause string, args ...any) ([]Todo, error) {
 	}
 	defer rows.Close()
 
-	var todos []Todo
+	todos := []Todo{}
 	for rows.Next() {
 		todo, err := scanTodo(rows)
 		if err != nil {
@@ -257,6 +266,17 @@ func parentFor(db querier, id int64) (Todo, error) {
 	return parent, err
 }
 
+func hasSpace(db querier, id int64) error {
+	var exists bool
+	if err := db.QueryRow(`SELECT EXISTS (SELECT 1 FROM spaces WHERE id = ?)`, id).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // reopen unticks a to-do and its parent.
 func reopen(tx *sql.Tx, id int64) error {
 	_, err := tx.Exec(`UPDATE todos SET done = 0, done_by = NULL WHERE id = ?1 OR id = (SELECT parent_id FROM todos WHERE id = ?1)`, id)
@@ -267,7 +287,7 @@ func scanTodo(row interface{ Scan(...any) error }) (Todo, error) {
 	var todo Todo
 	var created, updated, done, archived, opened int64
 
-	err := row.Scan(&todo.ID, &todo.SpaceID, &todo.ParentID, &todo.Title, &todo.Description, &todo.Starred,
+	err := row.Scan(&todo.ID, &todo.SpaceID, &todo.ParentID, &todo.ParentTitle, &todo.Title, &todo.Description, &todo.Starred,
 		&created, &updated, &done, &archived, &opened,
 		&todo.CreatedBy, &todo.UpdatedBy, &todo.DoneBy, &todo.ArchivedBy)
 

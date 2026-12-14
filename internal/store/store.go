@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	_ "embed"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -64,6 +65,14 @@ func changed(result sql.Result, err error) error {
 		return ErrNotFound
 	}
 
+	return err
+}
+
+// named tells a taken name apart from a broken database.
+func named(err error) error {
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed") {
+		return ErrNameTaken
+	}
 	return err
 }
 
