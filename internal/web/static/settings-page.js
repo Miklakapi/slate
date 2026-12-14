@@ -18,24 +18,65 @@ class SettingsPage extends LitElement {
         colors,
         page,
         css`
+            :host {
+                display: block;
+                max-width: 640px;
+                margin: 0 auto;
+            }
+
+            /* One card for a section, with lines between its rows. */
+            .card {
+                padding: 0 14px;
+            }
+
+            .card > * {
+                padding: 10px 0;
+            }
+
+            .card > * + * {
+                border-top: 1px solid var(--line);
+            }
+
             .row {
                 flex-wrap: wrap;
             }
 
-            form {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 6px;
-                align-items: center;
-            }
-
-            input {
+            .row input {
                 flex: 1;
                 min-width: 140px;
             }
 
-            .row input {
-                max-width: 320px;
+            .row .end {
+                margin-left: auto;
+            }
+
+            .row button:not(.title) {
+                padding: 4px 10px;
+            }
+
+            .badge {
+                padding: 0 8px;
+                border-radius: 99px;
+                background: color-mix(in srgb, var(--pale) 45%, transparent);
+                color: var(--accent);
+                font-size: 12px;
+            }
+
+            .stack {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+
+            .stack input {
+                width: min(320px, 100%);
+            }
+
+            .stack div {
+                display: flex;
+                align-items: center;
+                gap: 10px;
             }
         `,
     ]
@@ -117,21 +158,31 @@ class SettingsPage extends LitElement {
     }
 
     renderSpaces() {
+        if (!this.spaces.length) {
+            return ''
+        }
+
         return html`
             <section>
                 <h2>Spaces</h2>
-                ${repeat(
-                    this.spaces,
-                    (space) => space.id,
-                    (space) => html`
-                        <div class="card row">
-                            <input aria-label="Name" .value=${space.name} @change=${(event) => this.rename(space, event)} />
-                            <color-picker .value=${space.color} @pick=${({ detail }) => this.edit(space, { color: detail })}></color-picker>
-                            <button class="danger" @click=${() => this.askToDeleteSpace(space)}>Delete</button>
-                        </div>
-                    `,
-                )}
+                <div class="card">
+                    ${repeat(
+                        this.spaces,
+                        (space) => space.id,
+                        (space) => this.renderSpace(space),
+                    )}
+                </div>
             </section>
+        `
+    }
+
+    renderSpace(space) {
+        return html`
+            <div class="row">
+                <input aria-label="Name" .value=${space.name} @change=${(event) => this.rename(space, event)} />
+                <color-picker .value=${space.color} @pick=${({ detail }) => this.edit(space, { color: detail })}></color-picker>
+                <button class="danger end" @click=${() => this.askToDeleteSpace(space)}>Delete</button>
+            </div>
         `
     }
 
@@ -139,13 +190,17 @@ class SettingsPage extends LitElement {
         return html`
             <section>
                 <h2>Your password</h2>
-                <form class="card row" @submit=${this.changePassword}>
-                    <input name="password" type="password" placeholder="Current password" autocomplete="current-password" required />
-                    <input name="newPassword" type="password" placeholder="New password" autocomplete="new-password" minlength="8" required />
-                    <input name="repeat" type="password" placeholder="Repeat the new password" autocomplete="new-password" required />
-                    <button class="primary">Change</button>
-                    <span class="context" role="status">${this.notice}</span>
-                </form>
+                <div class="card">
+                    <form class="stack" @submit=${this.changePassword}>
+                        <input name="password" type="password" placeholder="Current password" autocomplete="current-password" required />
+                        <input name="newPassword" type="password" placeholder="New password" autocomplete="new-password" minlength="8" required />
+                        <input name="repeat" type="password" placeholder="Repeat the new password" autocomplete="new-password" required />
+                        <div>
+                            <button class="primary">Change password</button>
+                            <span class="context" role="status">${this.notice}</span>
+                        </div>
+                    </form>
+                </div>
             </section>
         `
     }
@@ -154,16 +209,18 @@ class SettingsPage extends LitElement {
         return html`
             <section>
                 <h2>Users</h2>
-                ${repeat(
-                    this.users,
-                    (user) => user.id,
-                    (user) => this.renderUser(user),
-                )}
-                <form class="card row" @submit=${this.addUser}>
-                    <input name="username" placeholder="Username" autocomplete="off" required />
-                    <input name="password" type="password" placeholder="Temporary password" autocomplete="new-password" minlength="8" required />
-                    <button class="primary">Add user</button>
-                </form>
+                <div class="card">
+                    ${repeat(
+                        this.users,
+                        (user) => user.id,
+                        (user) => this.renderUser(user),
+                    )}
+                    <form class="row" @submit=${this.addUser}>
+                        <input name="username" placeholder="Username" autocomplete="off" required />
+                        <input name="password" type="password" placeholder="Temporary password" autocomplete="new-password" minlength="8" required />
+                        <button class="primary">Add user</button>
+                    </form>
+                </div>
             </section>
         `
     }
@@ -172,14 +229,14 @@ class SettingsPage extends LitElement {
         const path = `users/${user.id}`
 
         return html`
-            <div class="card row">
-                <span class="title ${user.archived ? 'done' : ''}">${user.username}</span>
+            <div class="row">
+                <span class=${user.archived ? 'done' : ''}>${user.username}</span>
                 ${user.id === this.me.id
-                    ? html`<span class="context">you</span>`
+                    ? html`<span class="badge">you</span>`
                     : user.archived
-                      ? html`<button @click=${() => this.askForPassword(user, 'Restore', 'POST', `${path}/restore`)}>Restore</button>`
+                      ? html`<button class="end" @click=${() => this.askForPassword(user, 'Restore', 'POST', `${path}/restore`)}>Restore</button>`
                       : html`
-                            <button @click=${() => this.askForPassword(user, 'Reset', 'PUT', `${path}/password`)}>Reset password</button>
+                            <button class="end" @click=${() => this.askForPassword(user, 'Reset', 'PUT', `${path}/password`)}>Reset password</button>
                             <button class="danger" @click=${() => this.askToArchive(user)}>Archive</button>
                         `}
             </div>
