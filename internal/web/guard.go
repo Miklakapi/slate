@@ -32,9 +32,20 @@ func newGuard(cfg config.Config) *guard {
 	return &guard{attempts: cfg.LoginAttempts, blockFor: cfg.BlockFor, delay: retryDelay, failures: map[netip.Addr]failures{}}
 }
 
-// try runs the password check of an address, unless it is blocked. All tries wait in
-// one line, so parallel requests cannot get more of them than the limit allows.
+// try runs the password check of an address, unless it is blocked. Who was wrong
+// waits a moment, and nobody else with them.
 func (g *guard) try(address netip.Addr, now time.Time, check func() bool) (ok bool, blocked time.Duration) {
+	ok, blocked, wrong := g.count(address, now, check)
+	if wrong {
+		time.Sleep(g.delay)
+	}
+
+	return ok, blocked
+}
+
+// count checks one at a time, so parallel requests cannot get more tries than the
+// limit allows.
+func (g *guard) count(address netip.Addr, now time.Time, check func() bool) (ok bool, blocked time.Duration, wrong bool) {
 	g.lock.Lock()
 	defer g.lock.Unlock()
 
@@ -42,23 +53,21 @@ func (g *guard) try(address netip.Addr, now time.Time, check func() bool) (ok bo
 
 	failed := g.failures[address]
 	if g.reached(failed.count) {
-		return false, failed.last.Add(g.blockFor).Sub(now)
+		return false, failed.last.Add(g.blockFor).Sub(now), false
 	}
 
 	if check() {
 		delete(g.failures, address)
-		return true, 0
+		return true, 0, false
 	}
 
 	g.failures[address] = failures{count: failed.count + 1, last: now}
-	time.Sleep(g.delay)
-
 	if g.reached(failed.count + 1) {
 		// Logged once, however long the address keeps trying.
 		slog.Warn("address blocked", "address", address, "for", g.blockFor)
-		return false, g.blockFor
+		return false, g.blockFor, true
 	}
-	return false, 0
+	return false, 0, true
 }
 
 func (g *guard) reached(count int) bool {

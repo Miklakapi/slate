@@ -176,7 +176,7 @@ class SlateBoard extends LitElement {
         const loading = (this.loading = (this.loading ?? 0) + 1)
 
         try {
-            const [spaces, users] = await Promise.all([call('GET', 'spaces'), call('GET', 'users')])
+            const [spaces, users] = await Promise.all([call('GET', 'spaces'), this.me.admin ? call('GET', 'users') : []])
 
             // A space that is gone leads to the dashboard.
             const known = this.route.page in sources || spaces.some((space) => String(space.id) === this.route.page)

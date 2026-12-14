@@ -135,6 +135,7 @@ func TestArchivedUserLosesTheTokens(t *testing.T) {
 	changed, _ := session(t, request(h, "PUT", "/api/account/password",
 		`{"password": "temporary one", "newPassword": "guest password"}`, access))
 	token := createToken(t, h, changed)
+	call(t, h, changed, "GET", "/api/users", "", 403)
 
 	// Not even the admin removes the token of somebody else.
 	call(t, h, admin, "DELETE", "/api/mcp-tokens/1", "", 404)

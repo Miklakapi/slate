@@ -24,6 +24,16 @@ func (l login) account(w http.ResponseWriter, _ *http.Request) {
 
 // setUp works only while the admin has no password.
 func (l login) setUp(w http.ResponseWriter, r *http.Request) {
+	// Refused before the hash, which is slow on purpose and anybody could ask for it.
+	ready, err := l.store.AdminReady()
+	if err == nil && ready {
+		err = store.ErrAdminReady
+	}
+	if err != nil {
+		answer(w, nil, err)
+		return
+	}
+
 	given, err := decode[struct{ Password string }](r)
 	if err != nil {
 		answer(w, nil, err)

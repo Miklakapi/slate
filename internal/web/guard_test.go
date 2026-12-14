@@ -5,6 +5,8 @@ import (
 	"net/netip"
 	"testing"
 	"time"
+
+	"github.com/Miklakapi/slate/internal/config"
 )
 
 func TestGuardBlocksForAWhile(t *testing.T) {
@@ -69,5 +71,29 @@ func TestClientAddress(t *testing.T) {
 		if got := clientAddress(r, proxies).String(); got != test.want {
 			t.Errorf("%+v: got %s", test, got)
 		}
+	}
+}
+
+func TestOnlyTheWrongOneWaits(t *testing.T) {
+	g := newGuard(config.Config{LoginAttempts: 5, BlockFor: time.Hour})
+	g.delay = time.Minute
+
+	checked := make(chan struct{})
+	go g.try(netip.MustParseAddr("192.0.2.1"), time.Now(), func() bool {
+		close(checked)
+		return false
+	})
+	<-checked
+
+	done := make(chan struct{})
+	go func() {
+		g.try(netip.MustParseAddr("192.0.2.2"), time.Now(), func() bool { return true })
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("waits behind a wrong password")
 	}
 }

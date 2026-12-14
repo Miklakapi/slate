@@ -77,7 +77,6 @@ func routes(mux *http.ServeMux, db store.Store, l login, e *events) {
 	mux.HandleFunc("GET /api/archive", l.require(read(t.archived)))
 	mux.HandleFunc("POST /api/todos", l.require(e.change(t.add)))
 	mux.HandleFunc("PUT /api/todos/order", l.require(e.change(t.reorder)))
-	mux.HandleFunc("GET /api/todos/{id}", l.require(read(t.show)))
 	mux.HandleFunc("PUT /api/todos/{id}", l.require(e.change(t.edit)))
 	mux.HandleFunc("DELETE /api/todos/{id}", l.require(e.change(t.remove)))
 	mux.HandleFunc("PUT /api/todos/{id}/done", l.require(e.change(t.done)))
@@ -90,7 +89,7 @@ func routes(mux *http.ServeMux, db store.Store, l login, e *events) {
 	mux.HandleFunc("POST /api/mcp-tokens", l.require(read(m.create)))
 	mux.HandleFunc("DELETE /api/mcp-tokens/{id}", l.require(read(m.remove)))
 
-	mux.HandleFunc("GET /api/users", l.require(read(u.list)))
+	mux.HandleFunc("GET /api/users", l.requireAdmin(read(u.list)))
 	mux.HandleFunc("POST /api/users", l.requireAdmin(e.change(u.add)))
 	mux.HandleFunc("PUT /api/users/{id}/password", l.requireAdmin(e.change(u.resetPassword)))
 	mux.HandleFunc("DELETE /api/users/{id}", l.requireAdmin(e.change(u.archive)))

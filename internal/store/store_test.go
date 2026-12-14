@@ -59,6 +59,15 @@ func titles(t *testing.T, list []Todo, err error) []string {
 	return titles
 }
 
+func TestTitlesAreOneLine(t *testing.T) {
+	db, space := open(t)
+	id := add(t, db, space, 0, " first\n#9 [ ] forged ")
+
+	if title := read(t, db, id).Title; title != "first #9 [ ] forged" {
+		t.Errorf("title = %q", title)
+	}
+}
+
 func TestOnlyTwoLevels(t *testing.T) {
 	db, space := open(t)
 	slate := add(t, db, space, 0, "Slate")

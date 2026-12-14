@@ -3,7 +3,6 @@ package store
 import (
 	"database/sql"
 	"errors"
-	"strings"
 	"time"
 )
 
@@ -17,7 +16,7 @@ const selectTodos = `
 
 // AddTodo puts a to-do at the end of its space. With a parent it takes the space of the parent.
 func (s Store) AddTodo(todo Todo) (int64, error) {
-	title := strings.TrimSpace(todo.Title)
+	title := oneLine(todo.Title)
 	if title == "" {
 		return 0, ErrNoTitle
 	}
@@ -75,14 +74,9 @@ func (s Store) Changed(user int64, limit int) ([]Todo, error) {
 	return s.list(user, `WHERE done = 0 AND archived = 0 AND updated > 0 ORDER BY updated DESC, id DESC LIMIT ?2`, limit)
 }
 
-// Todo is one to-do, also an archived one.
-func (s Store) Todo(user, id int64) (Todo, error) {
-	return find(s.db, user, id)
-}
-
 // EditTodo changes the text.
 func (s Store) EditTodo(id int64, title, description string, at time.Time) error {
-	title = strings.TrimSpace(title)
+	title = oneLine(title)
 	if title == "" {
 		return ErrNoTitle
 	}

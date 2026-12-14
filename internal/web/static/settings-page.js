@@ -11,6 +11,7 @@ class SettingsPage extends LitElement {
         users: { attribute: false },
         notice: { state: true },
         tokens: { state: true },
+        tokenError: { state: true },
         token: { state: true },
         copied: { state: true },
     }
@@ -67,6 +68,10 @@ class SettingsPage extends LitElement {
                 padding: 4px 10px;
             }
 
+            .error {
+                color: var(--danger);
+            }
+
             .badge {
                 padding: 0 8px;
                 border-radius: 99px;
@@ -111,6 +116,7 @@ class SettingsPage extends LitElement {
         super()
         this.notice = ''
         this.tokens = []
+        this.tokenError = ''
         this.token = ''
         this.copied = false
     }
@@ -127,17 +133,29 @@ class SettingsPage extends LitElement {
     async createToken(event) {
         event.preventDefault()
         const form = event.target
-        this.token = (await call('POST', 'mcp-tokens', Object.fromEntries(new FormData(form)))).token
-        this.copied = false
-        form.reset()
-        this.loadTokens()
+        await this.changeTokens(async () => {
+            this.token = (await call('POST', 'mcp-tokens', Object.fromEntries(new FormData(form)))).token
+            this.copied = false
+            form.reset()
+        })
     }
 
     async removeToken(id) {
-        await call('DELETE', `mcp-tokens/${id}`)
-        // It may be the one still on the screen.
-        this.token = ''
-        this.loadTokens()
+        await this.changeTokens(async () => {
+            await call('DELETE', `mcp-tokens/${id}`)
+            // It may be the one still on the screen.
+            this.token = ''
+        })
+    }
+
+    async changeTokens(change) {
+        try {
+            await change()
+            this.tokenError = ''
+        } catch (error) {
+            this.tokenError = error.message
+        }
+        await this.loadTokens()
     }
 
     // The clipboard API is missing over plain HTTP, so the field is copied as a selection.
@@ -161,6 +179,8 @@ class SettingsPage extends LitElement {
 
     rename(space, event) {
         const name = event.target.value.trim()
+        // The old name is back until the server takes the new one.
+        event.target.value = space.name
         if (name) {
             this.edit(space, { name })
         }
@@ -275,6 +295,7 @@ class SettingsPage extends LitElement {
                         <input name="name" placeholder="Name of the token, e.g. laptop" autocomplete="off" required />
                         <button class="primary">Create token</button>
                     </form>
+                    ${this.tokenError ? html`<div class="error" role="alert">${this.tokenError}</div>` : ''}
                     ${this.token ? this.renderConnection() : ''}
                 </div>
             </section>

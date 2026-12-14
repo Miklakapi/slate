@@ -49,15 +49,6 @@ func (t todos) archived(r *http.Request, user store.User) (any, error) {
 	return t.store.Archived(user.ID, store.Filter{Search: query.Get("search"), SpaceID: space, Page: page})
 }
 
-func (t todos) show(r *http.Request, user store.User) (any, error) {
-	id, err := pathID(r)
-	if err != nil {
-		return nil, err
-	}
-
-	return t.store.Todo(user.ID, id)
-}
-
 func (t todos) add(r *http.Request, _ store.User) (any, error) {
 	given, err := decode[struct {
 		textFields

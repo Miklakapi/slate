@@ -63,6 +63,11 @@ func (s Store) Close() error {
 	return s.db.Close()
 }
 
+// oneLine keeps a title or a name from posing as more than one in a list.
+func oneLine(text string) string {
+	return strings.Join(strings.Fields(text), " ")
+}
+
 // changed turns a change of no rows into ErrNotFound.
 func changed(result sql.Result, err error) error {
 	if err != nil {

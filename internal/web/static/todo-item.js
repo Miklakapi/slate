@@ -138,7 +138,8 @@ class TodoItem extends LitElement {
         if (done && left) {
             // It stays unticked until the answer.
             event.target.checked = false
-            emit(this, 'ask', { title: `${left} subtasks are not done. Tick them all?`, action: 'Tick all', confirm: save })
+            const title = left === 1 ? '1 subtask is not done. Tick it too?' : `${left} subtasks are not done. Tick them all?`
+            emit(this, 'ask', { title, action: 'Tick all', confirm: save })
             return
         }
         save()

@@ -3,12 +3,11 @@ package store
 import (
 	"database/sql"
 	"errors"
-	"strings"
 )
 
 // AddSpace puts a space after the others.
 func (s Store) AddSpace(name, color string) (int64, error) {
-	name = strings.TrimSpace(name)
+	name = oneLine(name)
 	if name == "" {
 		return 0, ErrNoTitle
 	}
@@ -43,7 +42,7 @@ func (s Store) Spaces() ([]Space, error) {
 }
 
 func (s Store) EditSpace(space Space) error {
-	name := strings.TrimSpace(space.Name)
+	name := oneLine(space.Name)
 	if name == "" {
 		return ErrNoTitle
 	}

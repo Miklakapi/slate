@@ -94,7 +94,7 @@ func TestNewUserChangesThePasswordFirst(t *testing.T) {
 	}
 	access, _ := session(t, request(h, http.MethodPost, "/api/login", guest))
 
-	if code := request(h, http.MethodGet, "/api/users", "", access).Code; code != 403 {
+	if code := request(h, http.MethodGet, "/api/spaces", "", access).Code; code != 403 {
 		t.Errorf("data with a temporary password: %d", code)
 	}
 	same := `{"password": "temporary one", "newPassword": "temporary one"}`
@@ -105,7 +105,7 @@ func TestNewUserChangesThePasswordFirst(t *testing.T) {
 	own := `{"password": "temporary one", "newPassword": "only mine now"}`
 	fresh, _ := session(t, request(h, http.MethodPut, "/api/account/password", own, access))
 
-	if code := request(h, http.MethodGet, "/api/users", "", fresh).Code; code != 200 {
+	if code := request(h, http.MethodGet, "/api/spaces", "", fresh).Code; code != 200 {
 		t.Errorf("data with an own password: %d", code)
 	}
 	if code := request(h, http.MethodPost, "/api/users", guest, fresh).Code; code != 403 {

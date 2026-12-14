@@ -1,9 +1,7 @@
 package store
 
-import "strings"
-
 func (s Store) AddMCPToken(user int64, name string, hash []byte) error {
-	name = strings.TrimSpace(name)
+	name = oneLine(name)
 	if name == "" {
 		return ErrNoTitle
 	}
