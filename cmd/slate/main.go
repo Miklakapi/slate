@@ -13,6 +13,7 @@ import (
 	"github.com/Miklakapi/slate/internal/cli"
 	"github.com/Miklakapi/slate/internal/config"
 	"github.com/Miklakapi/slate/internal/logsink"
+	"github.com/Miklakapi/slate/internal/store"
 	"github.com/Miklakapi/slate/internal/version"
 	"github.com/Miklakapi/slate/internal/web"
 )
@@ -50,6 +51,12 @@ func main() {
 func run(cfg config.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	db, err := store.Open(cfg.Database)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
 
 	slog.Info("started", "version", version.VersionString(), "listen", cfg.Listen)
 

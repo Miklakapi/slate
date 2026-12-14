@@ -6,6 +6,7 @@ Unknown fields are errors. Restart Slate after a change.
 
 ```yaml
 listen: ":8080"
+database: /data/slate.db
 
 log:
   level: info
@@ -19,6 +20,7 @@ log:
 | Option | Description |
 |---|---|
 | `listen` | Address and port, default `:8080`. |
+| `database` | SQLite file, default `/data/slate.db`. |
 
 ## log
 

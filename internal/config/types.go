@@ -3,8 +3,9 @@ package config
 import "time"
 
 type Config struct {
-	Listen string    `yaml:"listen"` // Default :8080.
-	Log    LogConfig `yaml:"log"`
+	Listen   string    `yaml:"listen"`   // Default :8080.
+	Database string    `yaml:"database"` // SQLite file. Default /data/slate.db.
+	Log      LogConfig `yaml:"log"`
 }
 
 // Only Loki is filtered by the level. The container log gets everything.

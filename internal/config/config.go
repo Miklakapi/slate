@@ -59,6 +59,7 @@ func Log(path string) LogConfig {
 
 func normalize(cfg *Config) {
 	cfg.Listen = cmp.Or(strings.TrimSpace(cfg.Listen), ":8080")
+	cfg.Database = cmp.Or(strings.TrimSpace(cfg.Database), "/data/slate.db")
 	cfg.Log.Level = cmp.Or(strings.ToLower(strings.TrimSpace(cfg.Log.Level)), "info")
 
 	if loki := cfg.Log.Loki; loki != nil {

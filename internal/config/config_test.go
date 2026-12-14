@@ -21,7 +21,7 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Listen != ":8080" || cfg.Log.Level != "info" || cfg.Log.Loki != nil {
+	if cfg.Listen != ":8080" || cfg.Database != "/data/slate.db" || cfg.Log.Level != "info" || cfg.Log.Loki != nil {
 		t.Errorf("defaults = %+v", cfg)
 	}
 }
