@@ -8,6 +8,11 @@ Unknown fields are errors. Restart Slate after a change.
 listen: ":8080"
 database: /data/slate.db
 
+login_attempts: 5
+block_for: 1h
+trusted_proxies:
+  - 192.168.1.10
+
 log:
   level: info
   loki:
@@ -21,6 +26,17 @@ log:
 |---|---|
 | `listen` | Address and port, default `:8080`. |
 | `database` | SQLite file, default `/data/slate.db`. |
+| `login_attempts` | Wrong passwords before an address is blocked, default `5`. `-1` means no limit. |
+| `block_for` | How long the block lasts, default `1h`. A restart ends all blocks. |
+| `trusted_proxies` | Addresses or networks of reverse proxies. |
+
+Behind a reverse proxy set `trusted_proxies`, otherwise every visitor has the address of the proxy and one block stops them all.
+
+## Login
+
+There is one account, created on the first visit. Until then anybody who reaches the page can create it, so do it right after the installation. A password has 8 to 72 characters.
+
+If you forget it, run `slate --reset-password` and create the account again. Your to-dos stay.
 
 ## log
 

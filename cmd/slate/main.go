@@ -42,6 +42,14 @@ func main() {
 		os.Exit(exitError)
 	}
 
+	if flags.ResetPassword {
+		if err := resetPassword(cfg); err != nil {
+			printErrorAndExit(err, exitError)
+		}
+		fmt.Println("The account is removed. Open Slate to create a new one.")
+		return
+	}
+
 	if err := run(cfg); err != nil {
 		slog.Error("run failed", "error", err)
 		os.Exit(exitError)
@@ -58,9 +66,24 @@ func run(cfg config.Config) error {
 	}
 	defer db.Close()
 
+	handler, err := web.New(cfg, db)
+	if err != nil {
+		return err
+	}
+
 	slog.Info("started", "version", version.VersionString(), "listen", cfg.Listen)
 
-	return serve(ctx, cfg.Listen, web.New())
+	return serve(ctx, cfg.Listen, handler)
+}
+
+func resetPassword(cfg config.Config) error {
+	db, err := store.Open(cfg.Database)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	return db.RemoveAccount()
 }
 
 // serve answers until the context ends, and lets the requests in progress finish.

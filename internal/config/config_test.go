@@ -33,6 +33,11 @@ func TestValidation(t *testing.T) {
 	}{
 		{"listen: \":9000\"\n", true},
 		{"listn: \":9000\"\n", false},
+		{"login_attempts: -1\n", true},
+		{"login_attempts: -2\n", false},
+		{"block_for: -1h\n", false},
+		{"trusted_proxies: [192.168.1.10, 172.16.0.0/12]\n", true},
+		{"trusted_proxies: [proxy]\n", false},
 		{"log:\n  level: loud\n", false},
 		{"log:\n  loki:\n    url: https://loki.example/loki/api/v1/push\n", true},
 		{"log:\n  loki:\n    url: loki.example\n", false},

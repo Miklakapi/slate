@@ -10,7 +10,14 @@ var (
 	ErrNoTitle   = errors.New("a title is required")
 	ErrTooDeep   = errors.New("a to-do with a parent cannot have children")
 	ErrWrongName = errors.New("the name does not match")
+
+	ErrAccountExists = errors.New("the account already exists")
 )
+
+type Account struct {
+	Username     string
+	PasswordHash []byte
+}
 
 type Space struct {
 	ID    int64

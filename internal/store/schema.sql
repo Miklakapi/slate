@@ -29,3 +29,21 @@ CREATE TABLE IF NOT EXISTS versions (
     description TEXT    NOT NULL,
     replaced    INTEGER NOT NULL
 );
+
+-- There is one user, created on the first visit.
+CREATE TABLE IF NOT EXISTS account (
+    id            INTEGER PRIMARY KEY CHECK (id = 1),
+    username      TEXT    NOT NULL,
+    password_hash BLOB    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS secret (
+    id    INTEGER PRIMARY KEY CHECK (id = 1),
+    value BLOB    NOT NULL
+);
+
+-- Refresh tokens that still work.
+CREATE TABLE IF NOT EXISTS tokens (
+    id      TEXT    PRIMARY KEY,
+    expires INTEGER NOT NULL
+);

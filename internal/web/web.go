@@ -5,20 +5,40 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
+
+	"github.com/Miklakapi/slate/internal/config"
+	"github.com/Miklakapi/slate/internal/store"
 )
 
 //go:embed static
 var static embed.FS
 
-func New() http.Handler {
+// New serves the files of the page to everybody, the data needs a login.
+func New(cfg config.Config, db store.Store) (http.Handler, error) {
+	secret, err := db.Secret()
+	if err != nil {
+		return nil, err
+	}
+	proxies, err := cfg.Proxies()
+	if err != nil {
+		return nil, err
+	}
+	l := login{store: db, tokens: tokens{secret: secret, store: db}, guard: newGuard(cfg), proxies: proxies}
+
 	// The directory is embedded, so it cannot be missing.
 	files, _ := fs.Sub(static, "static")
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(files))
+	mux.HandleFunc("GET /api/account", l.account)
+	mux.HandleFunc("POST /api/account", l.createAccount)
+	mux.HandleFunc("PUT /api/account/password", l.require(l.changePassword))
+	mux.HandleFunc("POST /api/login", l.logIn)
+	mux.HandleFunc("POST /api/refresh", l.refresh)
+	mux.HandleFunc("POST /api/logout", l.logOut)
 
 	// Other pages cannot make the browser post here.
-	return secure(http.NewCrossOriginProtection().Handler(mux))
+	return secure(http.NewCrossOriginProtection().Handler(mux)), nil
 }
 
 // The page loads nothing from elsewhere and is not meant to be framed.
