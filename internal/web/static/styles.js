@@ -23,6 +23,15 @@ export const controls = css`
         cursor: pointer;
     }
 
+    /* The arrow of the browser sits right at the edge. */
+    select {
+        appearance: none;
+        padding-right: 30px;
+        background-image: url(arrow.svg);
+        background-repeat: no-repeat;
+        background-position: right 11px center;
+    }
+
     button:not(:disabled):hover,
     select:hover {
         border-color: var(--pale);
@@ -37,6 +46,13 @@ export const controls = css`
         border-color: var(--accent);
         background: var(--accent);
         color: #fff;
+    }
+
+    /* It stays green, the white of the other buttons would hide its label. */
+    button.primary:not(:disabled):hover {
+        border-color: var(--accent);
+        background-color: var(--accent);
+        filter: brightness(1.12);
     }
 
     button.quiet {
@@ -139,6 +155,13 @@ export const wide = css`
         margin: 0;
         font-size: 17px;
         overflow-wrap: anywhere;
+    }
+
+    form {
+        display: flex;
+        flex: 1;
+        gap: 8px;
+        min-width: 240px;
     }
 
     input {

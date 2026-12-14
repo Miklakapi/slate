@@ -19,13 +19,6 @@ class SpacePage extends LitElement {
         colors,
         wide,
         css`
-            form {
-                display: flex;
-                flex: 1;
-                gap: 8px;
-                min-width: 240px;
-            }
-
             h2 {
                 display: flex;
                 align-items: center;
