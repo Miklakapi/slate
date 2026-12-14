@@ -32,6 +32,16 @@ class ArchivedItem extends LitElement {
                 cursor: default;
             }
 
+            /* A long name must not squeeze the title. */
+            .where {
+                max-width: 28%;
+                overflow: hidden;
+                color: var(--muted);
+                font-size: 12px;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+            }
+
             .details {
                 padding-left: 38px;
             }
@@ -71,13 +81,14 @@ class ArchivedItem extends LitElement {
 
     render() {
         const { title, done, parentTitle } = this.todo
+        const where = parentTitle ?? this.space?.name
 
         return html`
             <div class="row ${done ? 'done' : ''}">
                 ${this.child ? '' : html`<span class="dot" title=${this.space?.name} data-color=${this.space?.color}></span>`}
                 <input type="checkbox" aria-label="Done" .checked=${done} disabled />
                 <button class="title" @click=${this.toggle}>${title}</button>
-                ${this.renderCount()} ${this.child ? '' : html`<span class="count">${parentTitle ?? this.space?.name}</span>`}
+                ${this.renderCount()} ${this.child ? '' : html`<span class="where" title=${where}>${where}</span>`}
                 <button class="quiet" aria-label="Details" aria-expanded=${this.open} @click=${this.toggle}>${this.open ? '▴' : '▾'}</button>
             </div>
             ${this.open ? this.renderDetails() : ''}
