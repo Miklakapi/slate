@@ -11,6 +11,7 @@ var (
 	ErrTooDeep     = errors.New("a to-do with a parent cannot have children")
 	ErrSubtaskStar = errors.New("a subtask cannot be starred")
 	ErrWrongName   = errors.New("the name does not match")
+	ErrOpenChild   = errors.New("it has unfinished subtasks, tick them one by one")
 
 	ErrAdminReady = errors.New("the admin already has a password")
 	ErrNameTaken  = errors.New("the name is taken")
@@ -29,6 +30,12 @@ const AdminID = 1
 
 func (u User) Admin() bool {
 	return u.ID == AdminID
+}
+
+// MCPToken is how the user knows a token, the token itself is not kept.
+type MCPToken struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
 }
 
 type Space struct {

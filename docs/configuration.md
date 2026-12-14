@@ -40,6 +40,14 @@ Only the admin adds users, resets their passwords and archives them. A user has 
 
 A password has 8 to 72 characters. If the admin forgets it, run `slate --reset-password` and set a new one.
 
+## AI assistant
+
+An assistant connects over MCP to `/mcp`. Every user creates named tokens in Settings, one for each assistant. A token is shown once, and the assistant sends it as `Authorization: Bearer <token>`. It works until it is removed or its user is archived, also after a password change.
+
+The assistant reads the to-dos and the archive, adds to-dos and ticks them. It cannot edit, archive or delete, and it cannot tick a to-do while its subtasks are unfinished.
+
+Wrong tokens are blocked like wrong passwords.
+
 ## log
 
 The container log always gets everything. This section also sends it to Grafana Loki.

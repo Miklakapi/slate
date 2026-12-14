@@ -10,6 +10,9 @@ class SettingsPage extends LitElement {
         spaces: { attribute: false },
         users: { attribute: false },
         notice: { state: true },
+        tokens: { state: true },
+        token: { state: true },
+        copied: { state: true },
     }
 
     static styles = [
@@ -29,12 +32,22 @@ class SettingsPage extends LitElement {
                 padding: 0 14px;
             }
 
-            .card > * {
+            .card > *,
+            .list > * {
                 padding: 10px 0;
             }
 
-            .card > * + * {
+            .card > * + *,
+            .list > * + * {
                 border-top: 1px solid var(--line);
+            }
+
+            /* A long list scrolls, so the sections below stay close. The scrollbar sits at the edge of the card. */
+            .card > .list {
+                max-height: 320px;
+                margin: 0 -14px;
+                padding: 0 14px;
+                overflow-y: auto;
             }
 
             .row {
@@ -73,6 +86,19 @@ class SettingsPage extends LitElement {
                 width: min(320px, 100%);
             }
 
+            .stack label {
+                display: flex;
+                align-items: center;
+                align-self: stretch;
+                gap: 8px;
+            }
+
+            .stack label input {
+                flex: 1;
+                width: auto;
+                min-width: 0;
+            }
+
             .stack div {
                 display: flex;
                 align-items: center;
@@ -84,6 +110,49 @@ class SettingsPage extends LitElement {
     constructor() {
         super()
         this.notice = ''
+        this.tokens = []
+        this.token = ''
+        this.copied = false
+    }
+
+    connectedCallback() {
+        super.connectedCallback()
+        this.loadTokens()
+    }
+
+    async loadTokens() {
+        this.tokens = await call('GET', 'mcp-tokens')
+    }
+
+    async createToken(event) {
+        event.preventDefault()
+        const form = event.target
+        this.token = (await call('POST', 'mcp-tokens', Object.fromEntries(new FormData(form)))).token
+        this.copied = false
+        form.reset()
+        this.loadTokens()
+    }
+
+    async removeToken(id) {
+        await call('DELETE', `mcp-tokens/${id}`)
+        // It may be the one still on the screen.
+        this.token = ''
+        this.loadTokens()
+    }
+
+    // The clipboard API is missing over plain HTTP, so the field is copied as a selection.
+    copyToken(event) {
+        event.preventDefault()
+        event.target.previousElementSibling.select()
+        this.copied = document.execCommand('copy')
+    }
+
+    askToRemoveToken({ id, name }) {
+        emit(this, 'ask', {
+            title: `Remove the token “${name}”? The assistant using it stops working.`,
+            action: 'Remove',
+            confirm: () => this.removeToken(id),
+        })
     }
 
     edit({ id, name, color }, changes) {
@@ -153,7 +222,7 @@ class SettingsPage extends LitElement {
     render() {
         return html`
             <header class="glass"><h1>Settings</h1></header>
-            ${this.renderSpaces()} ${this.renderPassword()} ${this.me.admin ? this.renderUsers() : ''}
+            ${this.renderSpaces()} ${this.renderAssistant()} ${this.renderPassword()} ${this.me.admin ? this.renderUsers() : ''}
         `
     }
 
@@ -166,11 +235,13 @@ class SettingsPage extends LitElement {
             <section>
                 <h2>Spaces</h2>
                 <div class="card">
-                    ${repeat(
-                        this.spaces,
-                        (space) => space.id,
-                        (space) => this.renderSpace(space),
-                    )}
+                    <div class="list">
+                        ${repeat(
+                            this.spaces,
+                            (space) => space.id,
+                            (space) => this.renderSpace(space),
+                        )}
+                    </div>
                 </div>
             </section>
         `
@@ -182,6 +253,54 @@ class SettingsPage extends LitElement {
                 <input aria-label="Name" .value=${space.name} @change=${(event) => this.rename(space, event)} />
                 <color-picker .value=${space.color} @pick=${({ detail }) => this.edit(space, { color: detail })}></color-picker>
                 <button class="danger end" @click=${() => this.askToDeleteSpace(space)}>Delete</button>
+            </div>
+        `
+    }
+
+    renderAssistant() {
+        return html`
+            <section>
+                <h2>AI assistant</h2>
+                <div class="card">
+                    ${this.tokens.length
+                        ? html`<div class="list">
+                              ${repeat(
+                                  this.tokens,
+                                  (token) => token.id,
+                                  (token) => this.renderToken(token),
+                              )}
+                          </div>`
+                        : ''}
+                    <form class="row" @submit=${this.createToken}>
+                        <input name="name" placeholder="Name of the token, e.g. laptop" autocomplete="off" required />
+                        <button class="primary">Create token</button>
+                    </form>
+                    ${this.token ? this.renderConnection() : ''}
+                </div>
+            </section>
+        `
+    }
+
+    renderToken(token) {
+        return html`
+            <div class="row">
+                <span>${token.name}</span>
+                <button class="danger end" @click=${() => this.askToRemoveToken(token)}>Remove</button>
+            </div>
+        `
+    }
+
+    renderConnection() {
+        return html`
+            <div class="stack">
+                <span class="context">
+                    Add an HTTP MCP server to your assistant: the address of Slate ending in /mcp, with the header “Authorization: Bearer
+                    &lt;token&gt;”. The token is shown only now.
+                </span>
+                <label>
+                    <input readonly aria-label="Token" .value=${this.token} />
+                    <button @click=${this.copyToken}>${this.copied ? 'Copied' : 'Copy'}</button>
+                </label>
             </div>
         `
     }
@@ -210,11 +329,13 @@ class SettingsPage extends LitElement {
             <section>
                 <h2>Users</h2>
                 <div class="card">
-                    ${repeat(
-                        this.users,
-                        (user) => user.id,
-                        (user) => this.renderUser(user),
-                    )}
+                    <div class="list">
+                        ${repeat(
+                            this.users,
+                            (user) => user.id,
+                            (user) => this.renderUser(user),
+                        )}
+                    </div>
                     <form class="row" @submit=${this.addUser}>
                         <input name="username" placeholder="Username" autocomplete="off" required />
                         <input name="password" type="password" placeholder="Temporary password" autocomplete="new-password" minlength="8" required />

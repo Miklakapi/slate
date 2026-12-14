@@ -113,6 +113,27 @@ func (s Store) SetDone(id int64, done bool) error {
 	})
 }
 
+// Finish ticks one to-do. Unlike SetDone it never ticks children along, which
+// would lose the record of those that were done.
+func (s Store) Finish(id int64) error {
+	return s.inTransaction(func(tx *sql.Tx) error {
+		if _, err := active(tx, id); err != nil {
+			return err
+		}
+
+		var open bool
+		if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM todos WHERE parent_id = ? AND done = 0 AND archived = 0)`, id).Scan(&open); err != nil {
+			return err
+		}
+		if open {
+			return ErrOpenChild
+		}
+
+		_, err := tx.Exec(`UPDATE todos SET done = 1 WHERE id = ?`, id)
+		return err
+	})
+}
+
 func (s Store) SetStarred(user, id int64, starred bool) error {
 	todo, err := active(s.db, id)
 	if err != nil {

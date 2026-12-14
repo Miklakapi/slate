@@ -46,3 +46,17 @@ CREATE TABLE IF NOT EXISTS tokens (
     id      TEXT    PRIMARY KEY,
     expires INTEGER NOT NULL
 );
+
+-- The tokens of the AI assistants of a user, kept only as hashes.
+CREATE TABLE IF NOT EXISTS mcp_tokens (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    name    TEXT    NOT NULL,
+    hash    BLOB    NOT NULL UNIQUE
+);
+
+-- Who cannot log in any more has no assistants either.
+CREATE TRIGGER IF NOT EXISTS archived_user_loses_mcp_tokens AFTER UPDATE OF archived ON users WHEN new.archived = 1
+BEGIN
+    DELETE FROM mcp_tokens WHERE user_id = new.id;
+END;

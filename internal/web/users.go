@@ -15,7 +15,7 @@ type userResponse struct {
 	Archived bool   `json:"archived"`
 }
 
-// list is open to everybody, the page shows who changed what.
+// list is open to everybody, only the admin can change the users.
 func (u users) list(*http.Request, store.User) (any, error) {
 	all, err := u.store.Users()
 

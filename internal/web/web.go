@@ -10,6 +10,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/Miklakapi/slate/internal/config"
+	"github.com/Miklakapi/slate/internal/mcptools"
 	"github.com/Miklakapi/slate/internal/store"
 )
 
@@ -19,7 +20,7 @@ const maxBody = 1 << 16
 //go:embed static
 var static embed.FS
 
-// New serves the files of the page to everybody, the data needs a login.
+// New serves the files of the page to everybody, the data needs a login, or a token over MCP.
 func New(cfg config.Config, db store.Store) (http.Handler, error) {
 	secret, err := db.Secret()
 	if err != nil {
@@ -47,7 +48,12 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 	mux.HandleFunc("POST /api/login", l.logIn)
 	mux.HandleFunc("POST /api/refresh", l.refresh)
 	mux.HandleFunc("POST /api/logout", l.logOut)
-	routes(mux, db, l, newEvents())
+	e := newEvents()
+	routes(mux, db, l, e)
+
+	tools := bearer(db, newGuard(cfg), proxies, mcptools.New(db, e.announce))
+	mux.Handle("POST /mcp", tools)
+	mux.Handle("GET /mcp", tools)
 
 	// Other pages cannot make the browser post here.
 	return secure(http.NewCrossOriginProtection().Handler(mux)), nil
@@ -55,7 +61,7 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 
 // routes are what a user with a password of their own can do.
 func routes(mux *http.ServeMux, db store.Store, l login, e *events) {
-	s, t, u := spaces{db}, todos{db}, users{db}
+	s, t, u, m := spaces{db}, todos{db}, users{db}, mcpTokens{db}
 
 	mux.HandleFunc("GET /api/events", l.require(e.stream))
 
@@ -79,6 +85,10 @@ func routes(mux *http.ServeMux, db store.Store, l login, e *events) {
 	mux.HandleFunc("PUT /api/todos/{id}/place", l.require(e.change(t.move)))
 	mux.HandleFunc("POST /api/todos/{id}/archive", l.require(e.change(t.archive)))
 	mux.HandleFunc("POST /api/todos/{id}/restore", l.require(e.change(t.restore)))
+
+	mux.HandleFunc("GET /api/mcp-tokens", l.require(read(m.list)))
+	mux.HandleFunc("POST /api/mcp-tokens", l.require(read(m.create)))
+	mux.HandleFunc("DELETE /api/mcp-tokens/{id}", l.require(read(m.remove)))
 
 	mux.HandleFunc("GET /api/users", l.require(read(u.list)))
 	mux.HandleFunc("POST /api/users", l.requireAdmin(e.change(u.add)))

@@ -45,7 +45,7 @@ func (s Store) AddUser(username string, hash []byte) (int64, error) {
 	return id, err
 }
 
-// Users are all of them, also the archived ones, to name the authors of old changes.
+// Users are all of them, also the archived ones, to restore them.
 func (s Store) Users() ([]User, error) {
 	rows, err := s.db.Query(selectUsers + `ORDER BY id`)
 	if err != nil {
@@ -84,7 +84,7 @@ func (s Store) ResetPassword(id int64, hash []byte) error {
 		hash, id, AdminID))
 }
 
-// ArchiveUser takes away the login. The name stays in the history.
+// ArchiveUser takes away the login. The name stays taken.
 func (s Store) ArchiveUser(id int64) error {
 	return changed(s.db.Exec(`UPDATE users SET password_hash = x'', archived = 1 WHERE id = ? AND id != ?`, id, AdminID))
 }
