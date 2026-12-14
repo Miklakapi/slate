@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 230" fill="none">
+  <title>Slate — Wipe it clean.</title>
+  <desc>A green squeegee leaving wiped streaks, above the Slate name and tagline.</desc>
+  <g transform="translate(156 8) translate(64 52) scale(1.25) translate(-51 -53)" stroke-width="5.6" stroke="#b6d7a8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 34L74 74M54 54L88 20"/>
+    <path d="M22 50L50 78M14 62L38 86" opacity="0.5"/>
+  </g>
+  <g fill="#b6d7a8" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <text x="220" y="160" font-size="36" font-weight="600">Slate</text>
+    <text x="220" y="202" font-size="23">Wipe it clean.</text>
+  </g>
+</svg>
