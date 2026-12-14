@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS todos (
     description TEXT    NOT NULL,
     position    INTEGER NOT NULL,
     done        INTEGER NOT NULL DEFAULT 0,
-    updated     INTEGER NOT NULL, -- When the text last changed, in Unix seconds.
+    updated     INTEGER NOT NULL, -- When the text was last edited, in Unix seconds, 0 if never.
     archived    INTEGER NOT NULL DEFAULT 0 -- When it was archived, 0 if it was not.
 );
 

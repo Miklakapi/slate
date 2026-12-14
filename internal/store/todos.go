@@ -16,7 +16,7 @@ const selectTodos = `
 	FROM todos `
 
 // AddTodo puts a to-do at the end of its space. With a parent it takes the space of the parent.
-func (s Store) AddTodo(todo Todo, at time.Time) (int64, error) {
+func (s Store) AddTodo(todo Todo) (int64, error) {
 	title := strings.TrimSpace(todo.Title)
 	if title == "" {
 		return 0, ErrNoTitle
@@ -42,8 +42,8 @@ func (s Store) AddTodo(todo Todo, at time.Time) (int64, error) {
 
 		result, err := tx.Exec(`
 			INSERT INTO todos (space_id, parent_id, title, description, position, updated)
-			SELECT ?, NULLIF(?, 0), ?, ?, COALESCE(MAX(position), 0) + 1, ? FROM todos`,
-			todo.SpaceID, todo.ParentID, title, todo.Description, at.Unix())
+			SELECT ?, NULLIF(?, 0), ?, ?, COALESCE(MAX(position), 0) + 1, 0 FROM todos`,
+			todo.SpaceID, todo.ParentID, title, todo.Description)
 		if err != nil {
 			return err
 		}
@@ -62,12 +62,17 @@ func (s Store) Todos(user, spaceID int64) ([]Todo, error) {
 
 // Starred are the to-dos of all spaces that the user works on.
 func (s Store) Starred(user int64) ([]Todo, error) {
-	return s.list(user, `WHERE id IN (SELECT todo_id FROM stars WHERE user_id = ?1) AND parent_id IS NULL AND archived = 0 ORDER BY space_id, position, id`)
+	return s.list(user, `WHERE id IN (SELECT todo_id FROM stars WHERE user_id = ?1) AND parent_id IS NULL AND done = 0 AND archived = 0 ORDER BY space_id, position, id`)
 }
 
-// Recent are the last added or edited ones.
-func (s Store) Recent(user int64, limit int) ([]Todo, error) {
-	return s.list(user, `WHERE archived = 0 ORDER BY updated DESC, id DESC LIMIT ?2`, limit)
+// Added are the newest of the to-dos still to be done.
+func (s Store) Added(user int64, limit int) ([]Todo, error) {
+	return s.list(user, `WHERE done = 0 AND archived = 0 ORDER BY id DESC LIMIT ?2`, limit)
+}
+
+// Changed are the ones still to be done whose text was edited last.
+func (s Store) Changed(user int64, limit int) ([]Todo, error) {
+	return s.list(user, `WHERE done = 0 AND archived = 0 AND updated > 0 ORDER BY updated DESC, id DESC LIMIT ?2`, limit)
 }
 
 // Todo is one to-do, also an archived one.

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,10 +22,6 @@ func call(t *testing.T, h http.Handler, access *http.Cookie, method, path, body 
 	return response.Body.String()
 }
 
-func isReadme(todo store.Todo) bool {
-	return todo.Title == "README"
-}
-
 func TestTodos(t *testing.T) {
 	h, access, _ := setUp(t)
 
@@ -37,15 +32,13 @@ func TestTodos(t *testing.T) {
 	call(t, h, access, "PUT", "/api/todos/2/star", `{"starred": true}`, 400)
 	call(t, h, access, "PUT", "/api/todos/2/done", `{"done": true}`, 204)
 
-	var dashboard struct{ Starred, Recent []store.Todo }
+	var dashboard struct{ Starred, Added, Changed []store.Todo }
 	if err := json.Unmarshal([]byte(call(t, h, access, "GET", "/api/dashboard", "", 200)), &dashboard); err != nil {
 		t.Fatal(err)
 	}
-	if len(dashboard.Recent) != 2 || len(dashboard.Starred) != 1 {
+	// The done child is left out, and nothing has been edited yet.
+	if len(dashboard.Starred) != 1 || len(dashboard.Added) != 1 || len(dashboard.Changed) != 0 {
 		t.Fatalf("dashboard = %+v", dashboard)
-	}
-	if child := dashboard.Recent[slices.IndexFunc(dashboard.Recent, isReadme)]; child.ParentTitle != "Slate" || !child.Done {
-		t.Errorf("recent child = %+v", child)
 	}
 
 	call(t, h, access, "POST", "/api/todos/1/archive", "", 204)

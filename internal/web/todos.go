@@ -8,7 +8,7 @@ import (
 	"github.com/Miklakapi/slate/internal/store"
 )
 
-// How many of the last changed to-dos the dashboard shows.
+// How many of the newest and of the last changed to-dos the dashboard shows.
 const recentTodos = 10
 
 type todos struct{ store store.Store }
@@ -31,9 +31,13 @@ func (t todos) dashboard(_ *http.Request, user store.User) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	recent, err := t.store.Recent(user.ID, recentTodos)
+	added, err := t.store.Added(user.ID, recentTodos)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := t.store.Changed(user.ID, recentTodos)
 
-	return map[string]any{"starred": starred, "recent": recent}, err
+	return map[string]any{"starred": starred, "added": added, "changed": changed}, err
 }
 
 func (t todos) archived(r *http.Request, user store.User) (any, error) {
@@ -68,7 +72,7 @@ func (t todos) add(r *http.Request, _ store.User) (any, error) {
 		ParentID:    given.ParentID,
 		Title:       given.Title,
 		Description: given.Description,
-	}, time.Now())
+	})
 
 	return created{id}, err
 }

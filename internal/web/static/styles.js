@@ -157,7 +157,7 @@ export const wide = css`
     }
 `
 
-// What the other pages share: a header, sections and rows.
+// The narrow page of the settings: a header, sections and rows.
 export const page = css`
     :host {
         display: block;
@@ -206,22 +206,6 @@ export const page = css`
         min-height: 26px;
     }
 
-    .title {
-        flex: 1;
-        min-width: 0;
-        padding: 3px 0;
-        border: none;
-        background: none;
-        color: inherit;
-        text-align: left;
-        text-decoration: none;
-        overflow-wrap: anywhere;
-    }
-
-    button.title:hover {
-        background: none;
-    }
-
     .done {
         color: var(--muted);
         text-decoration: line-through;
@@ -235,22 +219,5 @@ export const page = css`
     .row button:not(.title) {
         padding: 2px 8px;
         font-size: 12px;
-    }
-
-    .row .star {
-        border: none;
-        background: none;
-        color: var(--muted);
-        font-size: 15px;
-    }
-
-    .row .star[aria-pressed='true'] {
-        color: #e6a100;
-    }
-
-    .empty {
-        margin: 40px 0;
-        color: var(--muted);
-        text-align: center;
     }
 `

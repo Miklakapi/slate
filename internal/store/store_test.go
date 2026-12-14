@@ -37,7 +37,7 @@ func must(t *testing.T, err error) {
 
 func add(t *testing.T, db Store, space, parent int64, title string) int64 {
 	t.Helper()
-	id, err := db.AddTodo(Todo{SpaceID: space, ParentID: parent, Title: title}, monday)
+	id, err := db.AddTodo(Todo{SpaceID: space, ParentID: parent, Title: title})
 	must(t, err)
 	return id
 }
@@ -65,7 +65,7 @@ func TestOnlyTwoLevels(t *testing.T) {
 	readme := add(t, db, space, slate, "README")
 	other := add(t, db, space, 0, "Dotfiles")
 
-	if _, err := db.AddTodo(Todo{ParentID: readme, Title: "Logo"}, monday); !errors.Is(err, ErrTooDeep) {
+	if _, err := db.AddTodo(Todo{ParentID: readme, Title: "Logo"}); !errors.Is(err, ErrTooDeep) {
 		t.Errorf("a grandchild: %v", err)
 	}
 	if err := db.MoveTodo(slate, space, other); !errors.Is(err, ErrTooDeep) {
@@ -113,23 +113,27 @@ func TestDoneFollowsTheTree(t *testing.T) {
 	}
 }
 
-func TestRecentAreTheLastEdited(t *testing.T) {
+func TestNewestAndLastEdited(t *testing.T) {
 	db, space := open(t)
 	slate := add(t, db, space, 0, "Slate")
 	add(t, db, space, 0, "Oil")
+	must(t, db.SetDone(add(t, db, space, 0, "Done"), true))
 
-	recent := func() []string {
-		list, err := db.Recent(1, 10)
-		return titles(t, list, err)
+	added, err := db.Added(1, 10)
+	if got := titles(t, added, err); !slices.Equal(got, []string{"Oil", "Slate"}) {
+		t.Errorf("added = %v", got)
 	}
 
-	must(t, db.EditTodo(slate, "Slate", "", tuesday))
-	if got := recent(); !slices.Equal(got, []string{"Oil", "Slate"}) {
+	must(t, db.EditTodo(slate, "Slate", "", monday))
+	changed, err := db.Changed(1, 10)
+	if got := titles(t, changed, err); len(got) != 0 {
 		t.Errorf("an edit that changes nothing counts: %v", got)
 	}
+
 	must(t, db.EditTodo(slate, "Slate", "Finish it", tuesday))
-	if got := recent(); !slices.Equal(got, []string{"Slate", "Oil"}) {
-		t.Errorf("recent = %v", got)
+	changed, err = db.Changed(1, 10)
+	if got := titles(t, changed, err); !slices.Equal(got, []string{"Slate"}) {
+		t.Errorf("changed = %v", got)
 	}
 }
 

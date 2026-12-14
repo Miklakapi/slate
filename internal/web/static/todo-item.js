@@ -51,17 +51,6 @@ class TodoItem extends LitElement {
                 margin-left: -7px;
             }
 
-            .star {
-                border: none;
-                background: none;
-                color: var(--muted);
-                font-size: 15px;
-            }
-
-            .star[aria-pressed='true'] {
-                color: #e6a100;
-            }
-
             .add input {
                 width: 100%;
                 padding: 3px 6px;

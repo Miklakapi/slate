@@ -83,6 +83,27 @@ export const card = css`
         text-decoration: line-through;
     }
 
+    /* A long name must not squeeze the title. */
+    .where {
+        max-width: 28%;
+        overflow: hidden;
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .row .star {
+        border: none;
+        background: none;
+        color: var(--muted);
+        font-size: 15px;
+    }
+
+    .row .star[aria-pressed='true'] {
+        color: #e6a100;
+    }
+
     .count {
         display: flex;
         align-items: center;

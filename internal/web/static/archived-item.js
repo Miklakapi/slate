@@ -32,16 +32,6 @@ class ArchivedItem extends LitElement {
                 cursor: default;
             }
 
-            /* A long name must not squeeze the title. */
-            .where {
-                max-width: 28%;
-                overflow: hidden;
-                color: var(--muted);
-                font-size: 12px;
-                white-space: nowrap;
-                text-overflow: ellipsis;
-            }
-
             .details {
                 padding-left: 38px;
             }
