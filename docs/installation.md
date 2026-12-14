@@ -1,6 +1,6 @@
 # Installation
 
-Slate runs as a container. Start it with this Compose file:
+Slate runs as a container. It is meant for a home network, so do not open it to the internet. Start it with this Compose file:
 
 ```yaml
 services:
