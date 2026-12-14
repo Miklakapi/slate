@@ -103,7 +103,11 @@ class TodoItem extends LitElement {
         this.subtasks = []
         this.open = false
         this.child = false
-        this.reorder = new Reorder(this)
+        this.reorder = new Reorder(this, 'todos/order')
+    }
+
+    get key() {
+        return this.todo.id
     }
 
     get path() {
@@ -165,6 +169,20 @@ class TodoItem extends LitElement {
         target.value = ''
     }
 
+    // Held by the handle it is sorted, or dropped onto a space of the menu.
+    carry(event) {
+        carry(event, this, this.todo.title, {
+            onto: 'a[data-space]',
+            take: (link) => {
+                const spaceId = Number(link.dataset.space)
+                // A subtask dropped onto its own space leaves its parent.
+                if (spaceId !== this.todo.spaceId || this.todo.parentId) {
+                    change(this, 'PUT', `${this.path}/place`, { spaceId })
+                }
+            },
+        })
+    }
+
     askToDelete() {
         emit(this, 'ask', {
             title: `Delete “${this.todo.title}” for good?`,
@@ -177,7 +195,7 @@ class TodoItem extends LitElement {
     render() {
         return html`
             <div class="row ${this.todo.done ? 'done' : ''}">
-                <button class="grip" title="Drag to move" aria-label="Drag to move" @pointerdown=${(event) => carry(event, this)}>
+                <button class="grip" title="Drag to move" aria-label="Drag to move" @pointerdown=${this.carry}>
                     ${icons.grip}
                 </button>
                 <input type="checkbox" aria-label="Done" .checked=${live(!!this.todo.done)} @change=${this.tick} />

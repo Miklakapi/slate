@@ -1,7 +1,10 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
-import { change, emit, sortable } from './html.js'
+import { carry, Reorder } from './drag.js'
+import { change, emit } from './html.js'
 import { colorNames, colors, controls, glass } from './styles.js'
 import './color-picker.js'
+import './column-grid.js'
+import * as icons from './icons.js'
 
 class SpaceMenu extends LitElement {
     static properties = {
@@ -31,6 +34,17 @@ class SpaceMenu extends LitElement {
                 overflow: auto;
             }
 
+            /* Only the spaces scroll, everything around them stays in sight. */
+            nav > * {
+                flex: none;
+            }
+
+            .spaces {
+                flex: 0 1 auto;
+                min-height: 60px;
+                overflow: auto;
+            }
+
             .brand {
                 display: flex;
                 align-items: center;
@@ -44,7 +58,7 @@ class SpaceMenu extends LitElement {
                 display: flex;
                 align-items: center;
                 gap: 8px;
-                padding: 4px 10px;
+                padding: 5px 10px;
                 border-radius: 8px;
                 color: inherit;
                 text-decoration: none;
@@ -53,6 +67,30 @@ class SpaceMenu extends LitElement {
 
             a:hover {
                 background: rgb(255 255 255 / 60%);
+            }
+
+            /* Where it will land. */
+            a[carried] {
+                outline: 1px dashed var(--accent);
+                outline-offset: -1px;
+                opacity: 0.45;
+            }
+
+            .grip {
+                display: flex;
+                margin-left: auto;
+                color: var(--muted);
+                opacity: 0;
+                cursor: grab;
+                touch-action: none;
+            }
+
+            a:hover .grip {
+                opacity: 0.45;
+            }
+
+            a .grip:hover {
+                opacity: 1;
             }
 
             /* A to-do carried over it would move here. */
@@ -80,6 +118,11 @@ class SpaceMenu extends LitElement {
             @media (pointer: coarse) {
                 a {
                     padding: 9px 10px;
+                }
+
+                /* There is no hover to show it. */
+                .grip {
+                    opacity: 0.45;
                 }
             }
 
@@ -110,6 +153,13 @@ class SpaceMenu extends LitElement {
         super()
         this.adding = false
         this.color = colorNames[0]
+        this.reorder = new Reorder(this, 'spaces/order')
+    }
+
+    willUpdate(changed) {
+        if (changed.has('spaces')) {
+            this.reorder.forget()
+        }
     }
 
     add(event) {
@@ -129,11 +179,13 @@ class SpaceMenu extends LitElement {
             <nav class="glass">
                 <div class="brand"><img src="logo.svg" alt="" width="22" height="22" /> Slate</div>
                 ${this.renderPage('dashboard', '⌂', 'Dashboard')}
-                ${repeat(
-                    this.spaces,
-                    (space) => space.id,
-                    (space) => this.renderSpace(space),
-                )}
+                <div class="spaces">
+                    <column-grid list>${repeat(
+                        this.reorder.arrange(this.spaces),
+                        (space) => space.id,
+                        (space) => this.renderSpace(space),
+                    )}</column-grid>
+                </div>
                 ${this.adding ? this.renderForm() : html`<button class="quiet" @click=${this.showForm}>+ New space</button>`}
                 <div class="pages">
                     ${this.renderPage('archive', '▤', 'Archive')} ${this.renderPage('settings', '⚙', 'Settings')}
@@ -155,20 +207,19 @@ class SpaceMenu extends LitElement {
     }
 
     renderSpace({ id, name, color }) {
-        const drag = sortable(this, 'space', id)
+        const hold = (event) => carry(event, event.currentTarget.closest('a'), name)
 
         return html`
             <a
                 href="#${id}"
+                draggable="false"
+                .key=${id}
                 data-space=${id}
                 data-color=${color}
                 aria-current=${String(id) === this.current ? 'page' : 'false'}
-                draggable="true"
-                @dragstart=${drag.start}
-                @dragover=${drag.over}
-                @drop=${drag.drop}
             >
                 <span class="dot"></span>${name}
+                <span class="grip" title="Drag to move" @pointerdown=${hold} @click=${(event) => event.preventDefault()}>${icons.grip}</span>
             </a>
         `
     }

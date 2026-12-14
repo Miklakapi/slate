@@ -10,25 +10,3 @@ export function moved(ids, from, to) {
     next.splice(ids.indexOf(to), 0, from)
     return next
 }
-
-// Handlers that let an element be dragged onto its siblings of the same kind.
-export const sortable = (element, kind, id) => ({
-    start: (event) => {
-        event.stopPropagation()
-        event.dataTransfer.setData(kind, id)
-    },
-    over: (event) => {
-        if (event.dataTransfer.types.includes(kind)) {
-            event.preventDefault()
-            event.stopPropagation()
-        }
-    },
-    drop: (event) => {
-        const from = Number(event.dataTransfer.getData(kind))
-        if (from) {
-            event.preventDefault()
-            event.stopPropagation()
-            emit(element, `sort-${kind}`, { from, to: id })
-        }
-    },
-})

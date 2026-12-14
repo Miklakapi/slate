@@ -44,7 +44,7 @@ class SpacePage extends LitElement {
 
     constructor() {
         super()
-        this.reorder = new Reorder(this)
+        this.reorder = new Reorder(this, 'todos/order')
     }
 
     willUpdate(changed) {

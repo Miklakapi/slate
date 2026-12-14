@@ -1,32 +1,33 @@
 import { change, emit, moved } from './html.js'
 
-const edge = 60 // How close to the top or the bottom the page starts to scroll.
+const edge = 40 // How close to the top or the bottom of a list it starts to scroll.
 
-// Carries a to-do held by its handle. Its siblings give way at once, and a space in the menu takes it.
-export function carry(event, item) {
+// Carries an element held by its handle. Its siblings give way at once. It can also
+// be dropped onto something that matches `onto`, which then takes it.
+export function carry(event, item, label, { onto, take } = {}) {
     if (event.button) {
         return
     }
     event.preventDefault()
 
     const listening = new AbortController()
-    const scroller = scrollerOf(item)
-    const chip = Object.assign(document.createElement('div'), { className: 'carried', textContent: item.todo.title })
+    const home = scrollerOf(item)
+    const chip = Object.assign(document.createElement('div'), { className: 'carried', textContent: label })
     let point = event
     let passed = null // The sibling it has just changed places with.
-    let space = null
+    let target = null
     let frame = 0
 
-    const mark = (link) => {
-        space?.classList.remove('over')
-        space = link
-        space?.classList.add('over')
+    const mark = (element) => {
+        target?.classList.remove('over')
+        target = element
+        target?.classList.add('over')
     }
 
     const follow = (next) => {
         point = next
         chip.style.translate = `${point.clientX + 12}px ${point.clientY + 8}px`
-        mark(under(point)?.closest('a[data-space]'))
+        mark(onto && under(point)?.closest(onto))
 
         const other = [...item.parentElement.children].find((sibling) => sibling !== item && holds(sibling, point))
         // One that still glides is not where it seems to be.
@@ -35,29 +36,38 @@ export function carry(event, item) {
         }
         passed = other
         if (other) {
-            emit(item, 'carry-over', { from: item.todo.id, to: other.todo.id })
+            emit(item, 'carry-over', { from: item.key, to: other.key })
         }
     }
 
+    // What the pointer is over scrolls, or else where the carried one comes from.
     const scroll = () => {
-        const way = point.clientY < edge ? -1 : point.clientY > window.innerHeight - edge ? 1 : 0
-        scroller?.scrollBy(0, way * 10)
+        const scroller = scrollerOf(under(point)) ?? home
+        const box = scroller?.getBoundingClientRect()
+        const way = !box ? 0 : point.clientY < box.top + edge ? -1 : point.clientY > box.bottom - edge ? 1 : 0
+        const from = scroller?.scrollTop
+
+        scroller?.scrollBy(0, way * 8)
+        // What is under the pointer has changed.
+        if (way && scroller.scrollTop !== from) {
+            follow(point)
+        }
         frame = requestAnimationFrame(scroll)
     }
 
     const end = (kept) => {
-        const spaceId = Number(space?.dataset.space)
-        const elsewhere = spaceId && (spaceId !== item.todo.spaceId || item.todo.parentId)
+        const taker = target
 
         listening.abort()
         cancelAnimationFrame(frame)
         chip.remove()
         mark(null)
         item.removeAttribute('carried')
-        emit(item, 'carry-end', { from: item.todo.id, kept: kept && !spaceId })
+        swallowClick()
+        emit(item, 'carry-end', { from: item.key, kept: kept && !taker })
 
-        if (kept && elsewhere) {
-            change(item, 'PUT', `todos/${item.todo.id}/place`, { spaceId })
+        if (kept && taker) {
+            take(taker)
         }
     }
 
@@ -73,23 +83,31 @@ export function carry(event, item) {
     scroll()
 }
 
-// The order of some to-dos while one of them is carried among them, saved when it is put down.
+// Letting go over a link is not a wish to follow it.
+function swallowClick() {
+    const swallow = (click) => click.preventDefault()
+    window.addEventListener('click', swallow, { capture: true })
+    setTimeout(() => window.removeEventListener('click', swallow, { capture: true }))
+}
+
+// The order of some things while one of them is carried among them, saved when it is put down.
 export class Reorder {
-    constructor(host) {
+    constructor(host, path) {
         this.host = host
-        this.todos = []
+        this.path = path // Where the new order is saved.
+        this.items = []
         this.ids = null // Null while they are in the order of the server.
         this.carrying = false
         host.addEventListener('carry-over', (event) => this.move(event))
         host.addEventListener('carry-end', (event) => this.end(event))
     }
 
-    arrange(todos) {
-        this.todos = todos
-        return this.ids ? [...todos].sort((a, b) => this.ids.indexOf(a.id) - this.ids.indexOf(b.id)) : todos
+    arrange(items) {
+        this.items = items
+        return this.ids ? [...items].sort((a, b) => this.ids.indexOf(a.id) - this.ids.indexOf(b.id)) : items
     }
 
-    // For when the server sends the to-dos again.
+    // For when the server sends them again.
     forget() {
         if (!this.carrying) {
             this.ids = null
@@ -98,7 +116,7 @@ export class Reorder {
 
     move(event) {
         const { from, to } = event.detail
-        const ids = this.ids ?? this.todos.map((todo) => todo.id)
+        const ids = this.ids ?? this.items.map((item) => item.id)
 
         if (ids.includes(from) && ids.includes(to)) {
             event.stopPropagation()
@@ -109,14 +127,14 @@ export class Reorder {
     }
 
     end(event) {
-        if (!this.todos.some((todo) => todo.id === event.detail.from)) {
+        if (!this.items.some((item) => item.id === event.detail.from)) {
             return
         }
         event.stopPropagation()
         this.carrying = false
 
         if (this.ids && event.detail.kept) {
-            change(this.host, 'PUT', 'todos/order', { ids: this.ids })
+            change(this.host, 'PUT', this.path, { ids: this.ids })
         } else {
             this.ids = null
             this.host.requestUpdate()

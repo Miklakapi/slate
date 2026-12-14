@@ -1,6 +1,5 @@
 import { LitElement, html, css } from './lit-all.min.js'
 import { call } from './api.js'
-import { moved } from './html.js'
 import { controls, glass } from './styles.js'
 import './archive-page.js'
 import './confirm-dialog.js'
@@ -138,7 +137,6 @@ class SlateBoard extends LitElement {
             this.filter = { ...this.filter, ...detail }
             this.load()
         })
-        this.addEventListener('sort-space', ({ detail }) => this.sortSpaces(detail))
         this.addEventListener('ask', ({ detail }) => this.renderRoot.querySelector('confirm-dialog').open(detail))
     }
 
@@ -217,11 +215,6 @@ class SlateBoard extends LitElement {
             return
         }
         this.error = `${what}: ${error.message}`
-    }
-
-    sortSpaces({ from, to }) {
-        const ids = this.spaces.map((space) => space.id)
-        this.send({ method: 'PUT', path: 'spaces/order', body: { ids: moved(ids, from, to) } })
     }
 
     render() {
