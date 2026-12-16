@@ -1,7 +1,19 @@
 import { LitElement, html, css } from './lit-all.min.js'
 import { call, request } from './api.js'
+import { styleTag } from './styles.js'
 import './auth-form.js'
 import './board.js'
+
+styleTag(
+    'slate-app',
+    css`
+    & > p {
+        margin: 40vh 24px;
+        text-align: center;
+        color: var(--muted);
+    }
+    `,
+)
 
 class SlateApp extends LitElement {
     static properties = {
@@ -10,19 +22,16 @@ class SlateApp extends LitElement {
         error: { state: true },
     }
 
-    static styles = css`
-        p {
-            margin: 40vh 24px;
-            text-align: center;
-            color: var(--muted);
-        }
-    `
-
     constructor() {
         super()
         this.screen = ''
         this.me = null
         this.error = ''
+    }
+
+    // The password forms have to stay out of any shadow root, so this one has none either.
+    createRenderRoot() {
+        return this
     }
 
     connectedCallback() {

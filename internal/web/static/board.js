@@ -1,6 +1,6 @@
 import { LitElement, html, css } from './lit-all.min.js'
 import { call } from './api.js'
-import { controls, glass } from './styles.js'
+import { controls, glass, styleTag } from './styles.js'
 import './archive-page.js'
 import './confirm-dialog.js'
 import './dashboard-page.js'
@@ -21,6 +21,92 @@ const sources = {
     settings: () => null,
 }
 
+styleTag(
+    'slate-app slate-board',
+    controls,
+    glass,
+    css`
+    & {
+        display: grid;
+        grid-template-columns: 200px minmax(0, 1fr);
+        gap: 8px;
+        height: 100dvh;
+        box-sizing: border-box;
+        padding: 8px;
+    }
+
+    space-menu {
+        overflow: auto;
+    }
+
+    main {
+        min-width: 0;
+        overflow: auto;
+    }
+
+    .content {
+        margin: 0 auto;
+    }
+
+    main > .error,
+    .content > .error {
+        margin-bottom: 12px;
+        padding: 10px 16px;
+        color: var(--danger);
+    }
+
+    /* The dialog must not take a row of the grid. */
+    confirm-dialog {
+        position: absolute;
+    }
+
+    .menu,
+    .shade {
+        display: none;
+    }
+
+    @media (max-width: 800px) {
+        & {
+            grid-template-columns: minmax(0, 1fr);
+            padding: 8px;
+        }
+
+        space-menu {
+            position: fixed;
+            z-index: 3;
+            inset: 8px auto 8px 8px;
+            width: 260px;
+            transform: translateX(-110%);
+            visibility: hidden;
+            transition:
+                transform 200ms,
+                visibility 200ms;
+        }
+
+        space-menu.open {
+            transform: none;
+            visibility: visible;
+        }
+
+        .shade {
+            position: fixed;
+            z-index: 2;
+            inset: 0;
+            background: rgb(31 42 28 / 25%);
+        }
+
+        .shade.open {
+            display: block;
+        }
+
+        .menu {
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+    }
+    `,
+)
+
 // The board keeps what the server has, and sends what the user changes.
 class SlateBoard extends LitElement {
     static properties = {
@@ -32,90 +118,6 @@ class SlateBoard extends LitElement {
         error: { state: true },
         menuOpen: { state: true },
     }
-
-    static styles = [
-        controls,
-        glass,
-        css`
-            :host {
-                display: grid;
-                grid-template-columns: 200px minmax(0, 1fr);
-                gap: 8px;
-                height: 100dvh;
-                box-sizing: border-box;
-                padding: 8px;
-            }
-
-            space-menu {
-                overflow: auto;
-            }
-
-            main {
-                min-width: 0;
-                overflow: auto;
-            }
-
-            .content {
-                margin: 0 auto;
-            }
-
-            .error {
-                margin-bottom: 12px;
-                padding: 10px 16px;
-                color: var(--danger);
-            }
-
-            /* The dialog must not take a row of the grid. */
-            confirm-dialog {
-                position: absolute;
-            }
-
-            .menu,
-            .shade {
-                display: none;
-            }
-
-            @media (max-width: 800px) {
-                :host {
-                    grid-template-columns: minmax(0, 1fr);
-                    padding: 8px;
-                }
-
-                space-menu {
-                    position: fixed;
-                    z-index: 3;
-                    inset: 8px auto 8px 8px;
-                    width: 260px;
-                    transform: translateX(-110%);
-                    visibility: hidden;
-                    transition:
-                        transform 200ms,
-                        visibility 200ms;
-                }
-
-                space-menu.open {
-                    transform: none;
-                    visibility: visible;
-                }
-
-                .shade {
-                    position: fixed;
-                    z-index: 2;
-                    inset: 0;
-                    background: rgb(31 42 28 / 25%);
-                }
-
-                .shade.open {
-                    display: block;
-                }
-
-                .menu {
-                    display: inline-block;
-                    margin-bottom: 8px;
-                }
-            }
-        `,
-    ]
 
     constructor() {
         super()
@@ -138,6 +140,11 @@ class SlateBoard extends LitElement {
             this.load()
         })
         this.addEventListener('ask', ({ detail }) => this.renderRoot.querySelector('confirm-dialog').open(detail))
+    }
+
+    // The password forms have to stay out of any shadow root, so this one has none either.
+    createRenderRoot() {
+        return this
     }
 
     connectedCallback() {

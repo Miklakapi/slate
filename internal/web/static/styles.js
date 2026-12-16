@@ -86,6 +86,13 @@ export const controls = css`
     }
 `
 
+// For components rendered in light DOM, which have no :host to keep their styles to.
+export function styleTag(tag, ...styles) {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(`${tag} { ${styles.join('\n')} }`)
+    document.adoptedStyleSheets.push(sheet)
+}
+
 export const glass = css`
     .glass {
         border: 1px solid rgb(255 255 255 / 70%);
@@ -182,7 +189,7 @@ export const wide = css`
 
 // The narrow page of the settings: a header, sections and rows.
 export const page = css`
-    :host {
+    & {
         display: block;
         max-width: 820px;
         margin: 0 auto;

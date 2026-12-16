@@ -1,8 +1,105 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
 import { call } from './api.js'
 import { change, emit } from './html.js'
-import { colors, controls, glass, page } from './styles.js'
+import { colors, controls, glass, page, styleTag } from './styles.js'
 import './color-picker.js'
+
+styleTag(
+    'slate-app slate-board settings-page',
+    controls,
+    glass,
+    colors,
+    page,
+    css`
+    & {
+        display: block;
+        max-width: 640px;
+        margin: 0 auto;
+    }
+
+    /* One card for a section, with lines between its rows. */
+    .card {
+        padding: 0 14px;
+    }
+
+    .card > *,
+    .list > * {
+        padding: 10px 0;
+    }
+
+    .card > * + *,
+    .list > * + * {
+        border-top: 1px solid var(--line);
+    }
+
+    /* A long list scrolls, so the sections below stay close. The scrollbar sits at the edge of the card. */
+    .card > .list {
+        max-height: 320px;
+        margin: 0 -14px;
+        padding: 0 14px;
+        overflow-y: auto;
+    }
+
+    .row {
+        flex-wrap: wrap;
+    }
+
+    .row input {
+        flex: 1;
+        min-width: 140px;
+    }
+
+    .row .end {
+        margin-left: auto;
+    }
+
+    .row button:not(.title) {
+        padding: 4px 10px;
+    }
+
+    .error {
+        color: var(--danger);
+    }
+
+    .badge {
+        padding: 0 8px;
+        border-radius: 99px;
+        background: color-mix(in srgb, var(--pale) 45%, transparent);
+        color: var(--accent);
+        font-size: 12px;
+    }
+
+    .stack {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .stack input {
+        width: min(320px, 100%);
+    }
+
+    .stack label {
+        display: flex;
+        align-items: center;
+        align-self: stretch;
+        gap: 8px;
+    }
+
+    .stack label input {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+
+    .stack div {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    `,
+)
 
 class SettingsPage extends LitElement {
     static properties = {
@@ -16,102 +113,6 @@ class SettingsPage extends LitElement {
         copied: { state: true },
     }
 
-    static styles = [
-        controls,
-        glass,
-        colors,
-        page,
-        css`
-            :host {
-                display: block;
-                max-width: 640px;
-                margin: 0 auto;
-            }
-
-            /* One card for a section, with lines between its rows. */
-            .card {
-                padding: 0 14px;
-            }
-
-            .card > *,
-            .list > * {
-                padding: 10px 0;
-            }
-
-            .card > * + *,
-            .list > * + * {
-                border-top: 1px solid var(--line);
-            }
-
-            /* A long list scrolls, so the sections below stay close. The scrollbar sits at the edge of the card. */
-            .card > .list {
-                max-height: 320px;
-                margin: 0 -14px;
-                padding: 0 14px;
-                overflow-y: auto;
-            }
-
-            .row {
-                flex-wrap: wrap;
-            }
-
-            .row input {
-                flex: 1;
-                min-width: 140px;
-            }
-
-            .row .end {
-                margin-left: auto;
-            }
-
-            .row button:not(.title) {
-                padding: 4px 10px;
-            }
-
-            .error {
-                color: var(--danger);
-            }
-
-            .badge {
-                padding: 0 8px;
-                border-radius: 99px;
-                background: color-mix(in srgb, var(--pale) 45%, transparent);
-                color: var(--accent);
-                font-size: 12px;
-            }
-
-            .stack {
-                display: flex;
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 8px;
-            }
-
-            .stack input {
-                width: min(320px, 100%);
-            }
-
-            .stack label {
-                display: flex;
-                align-items: center;
-                align-self: stretch;
-                gap: 8px;
-            }
-
-            .stack label input {
-                flex: 1;
-                width: auto;
-                min-width: 0;
-            }
-
-            .stack div {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-            }
-        `,
-    ]
-
     constructor() {
         super()
         this.notice = ''
@@ -119,6 +120,11 @@ class SettingsPage extends LitElement {
         this.tokenError = ''
         this.token = ''
         this.copied = false
+    }
+
+    // Password managers do not fill fields inside a shadow root.
+    createRenderRoot() {
+        return this
     }
 
     connectedCallback() {

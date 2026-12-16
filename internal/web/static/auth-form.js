@@ -1,7 +1,7 @@
 import { LitElement, html, css } from './lit-all.min.js'
 import { request } from './api.js'
 import { emit } from './html.js'
-import { controls, glass } from './styles.js'
+import { controls, glass, styleTag } from './styles.js'
 
 const modes = {
     setup: { title: 'Set the password of admin', button: 'Start', method: 'POST', path: 'api/account' },
@@ -9,46 +9,52 @@ const modes = {
     change: { title: 'Choose your own password', button: 'Save', method: 'PUT', path: 'api/account/password' },
 }
 
+styleTag(
+    'slate-app auth-form',
+    controls,
+    glass,
+    css`
+    form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: min(340px, calc(100vw - 48px));
+        box-sizing: border-box;
+        margin: 14vh auto 0;
+        padding: 28px;
+    }
+
+    img {
+        align-self: center;
+    }
+
+    h1 {
+        margin: 0 0 4px;
+        font-size: 20px;
+        text-align: center;
+    }
+
+    p {
+        margin: 0;
+        color: var(--danger);
+    }
+    `,
+)
+
 class AuthForm extends LitElement {
     static properties = {
         mode: {},
         error: { state: true },
     }
 
-    static styles = [
-        controls,
-        glass,
-        css`
-            form {
-                display: flex;
-                flex-direction: column;
-                gap: 12px;
-                width: min(340px, calc(100vw - 48px));
-                box-sizing: border-box;
-                margin: 14vh auto 0;
-                padding: 28px;
-            }
-
-            img {
-                align-self: center;
-            }
-
-            h1 {
-                margin: 0 0 4px;
-                font-size: 20px;
-                text-align: center;
-            }
-
-            p {
-                margin: 0;
-                color: var(--danger);
-            }
-        `,
-    ]
-
     constructor() {
         super()
         this.error = ''
+    }
+
+    // Password managers do not fill fields inside a shadow root.
+    createRenderRoot() {
+        return this
     }
 
     async submit(event) {

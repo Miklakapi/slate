@@ -1,5 +1,47 @@
 import { LitElement, html, css } from './lit-all.min.js'
-import { controls } from './styles.js'
+import { controls, styleTag } from './styles.js'
+
+styleTag(
+    'slate-app slate-board confirm-dialog',
+    controls,
+    css`
+    dialog {
+        width: min(360px, 90vw);
+        box-sizing: border-box;
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: #fff;
+        color: var(--text);
+    }
+
+    dialog::backdrop {
+        background: rgb(31 42 28 / 30%);
+        backdrop-filter: blur(4px);
+    }
+
+    p {
+        margin: 0 0 20px;
+        overflow-wrap: anywhere;
+    }
+
+    input {
+        width: 100%;
+        margin-bottom: 16px;
+    }
+
+    button:disabled {
+        cursor: default;
+        opacity: 0.5;
+    }
+
+    footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+    `,
+)
 
 class ConfirmDialog extends LitElement {
     static properties = {
@@ -7,46 +49,10 @@ class ConfirmDialog extends LitElement {
         typed: { state: true },
     }
 
-    static styles = [
-        controls,
-        css`
-            dialog {
-                width: min(360px, 90vw);
-                box-sizing: border-box;
-                padding: 24px;
-                border: 1px solid var(--line);
-                border-radius: 20px;
-                background: #fff;
-                color: var(--text);
-            }
-
-            dialog::backdrop {
-                background: rgb(31 42 28 / 30%);
-                backdrop-filter: blur(4px);
-            }
-
-            p {
-                margin: 0 0 20px;
-                overflow-wrap: anywhere;
-            }
-
-            input {
-                width: 100%;
-                margin-bottom: 16px;
-            }
-
-            button:disabled {
-                cursor: default;
-                opacity: 0.5;
-            }
-
-            footer {
-                display: flex;
-                justify-content: flex-end;
-                gap: 8px;
-            }
-        `,
-    ]
+    // Password managers do not fill fields inside a shadow root.
+    createRenderRoot() {
+        return this
+    }
 
     // A request may ask for a field, whose value goes to confirm. With mustType
     // only that exact text lets through.
