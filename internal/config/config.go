@@ -8,7 +8,6 @@ import (
 	"io"
 	"io/fs"
 	"net/netip"
-	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -78,11 +77,6 @@ func normalize(cfg *Config) {
 	cfg.LoginAttempts = cmp.Or(cfg.LoginAttempts, 5)
 	cfg.BlockFor = cmp.Or(cfg.BlockFor, time.Hour)
 	cfg.Log.Level = cmp.Or(strings.ToLower(strings.TrimSpace(cfg.Log.Level)), "info")
-
-	if loki := cfg.Log.Loki; loki != nil {
-		loki.URL = strings.TrimSpace(loki.URL)
-		loki.Timeout = cmp.Or(loki.Timeout, 3*time.Second)
-	}
 }
 
 func validate(cfg Config) error {
@@ -126,19 +120,10 @@ func validateLog(log LogConfig) error {
 		return fmt.Errorf("config: log.level must be one of: debug, info, warn, error (got: %s)", log.Level)
 	}
 
-	loki := log.Loki
-	if loki == nil {
-		return nil
-	}
-
-	if u, err := url.Parse(loki.URL); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return fmt.Errorf("config: log.loki.url must be an http or https URL (got: %q)", loki.URL)
-	}
-	if loki.Timeout < 0 {
-		return errors.New("config: log.loki.timeout must be positive (e.g. 3s)")
-	}
-	if loki.BasicAuth != nil && loki.BasicAuth.Username == "" {
-		return errors.New("config: log.loki.basic_auth.username is required")
+	if log.Loki != nil {
+		if err := log.Loki.Validate(); err != nil {
+			return fmt.Errorf("config: log.loki.%w", err)
+		}
 	}
 
 	return nil

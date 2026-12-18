@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Miklakapi/lokislog"
 	"github.com/Miklakapi/slate/internal/cli"
 	"github.com/Miklakapi/slate/internal/config"
-	"github.com/Miklakapi/slate/internal/logsink"
 	"github.com/Miklakapi/slate/internal/store"
 	"github.com/Miklakapi/slate/internal/version"
 	"github.com/Miklakapi/slate/internal/web"
@@ -35,26 +35,35 @@ func main() {
 		return
 	}
 
-	setupLogging(flags.ConfigPath)
+	os.Exit(start(flags))
+}
+
+// start does what the flags ask for and returns the exit code.
+func start(flags cli.CLI) int {
+	closeLogging := setupLogging(flags.ConfigPath)
+	defer closeLogging()
 
 	cfg, err := config.Load(flags.ConfigPath)
 	if err != nil {
 		slog.Error("startup failed", "error", err)
-		os.Exit(exitError)
+		return exitError
 	}
 
 	if flags.ResetPassword {
 		if err := resetPassword(cfg); err != nil {
-			printErrorAndExit(err, exitError)
+			fmt.Fprintln(os.Stderr, err)
+			return exitError
 		}
 		fmt.Println("The admin has no password now. Open Slate to set a new one.")
-		return
+		return 0
 	}
 
 	if err := run(cfg); err != nil {
 		slog.Error("run failed", "error", err)
-		os.Exit(exitError)
+		return exitError
 	}
+
+	return 0
 }
 
 func run(cfg config.Config) error {
@@ -114,16 +123,20 @@ func serve(ctx context.Context, address string, handler http.Handler) error {
 	return server.Shutdown(deadline)
 }
 
-func setupLogging(configPath string) {
+// The returned function sends the logs that still wait for Loki.
+func setupLogging(configPath string) (closeLogging func()) {
 	handlers := []slog.Handler{slog.NewTextHandler(os.Stderr, nil)}
+	closeLogging = func() {}
 
 	var lokiErr error
 	if log := config.Log(configPath); log.Loki != nil {
-		host, _ := os.Hostname()
+		var level slog.Level
+		_ = level.UnmarshalText([]byte(log.Level)) // Log returns only known levels.
 
-		loki, err := logsink.NewLoki(*log.Loki, log.Level, host)
+		loki, err := lokislog.New(*log.Loki, "slate", level)
 		if err == nil {
 			handlers = append(handlers, loki)
+			closeLogging = loki.Close
 		}
 		lokiErr = err
 	}
@@ -133,6 +146,8 @@ func setupLogging(configPath string) {
 	if lokiErr != nil {
 		slog.Error("logs are not sent to Loki", "error", lokiErr)
 	}
+
+	return closeLogging
 }
 
 func printErrorAndExit(err error, code int) {

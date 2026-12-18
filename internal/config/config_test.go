@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 func write(t *testing.T, content string) string {
@@ -62,7 +61,7 @@ func TestValidation(t *testing.T) {
 func TestLogSurvivesMistakesElsewhere(t *testing.T) {
 	log := Log(write(t, "listn: x\nlog:\n  loki:\n    url: https://loki.example\n"))
 
-	if log.Loki == nil || log.Level != "info" || log.Loki.Timeout != 3*time.Second {
+	if log.Loki == nil || log.Level != "info" {
 		t.Errorf("Log() = %+v", log)
 	}
 }
