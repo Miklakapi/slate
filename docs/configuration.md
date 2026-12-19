@@ -30,6 +30,8 @@ log:
 | `block_for` | How long the block lasts, default `1h`. A restart ends all blocks. |
 | `trusted_proxies` | Addresses or networks of reverse proxies. |
 
+Wrong passwords are forgotten `block_for` after the last one, a good login does not reset them. IPv6 addresses are blocked by their `/64` network.
+
 Behind a reverse proxy set `trusted_proxies`, otherwise every visitor has the address of the proxy and one block stops them all.
 
 ## Users
@@ -39,6 +41,8 @@ The first visit sets the password of the `admin` account. Until then anybody who
 Only the admin adds users, resets their passwords and archives them. A user has to change the password the admin gave before doing anything else. Everybody can do everything with the to-dos.
 
 A password has 8 to 72 characters. If the admin forgets it, run `slate --reset-password` and set a new one. With Compose it is `docker compose exec slate slate --reset-password`.
+
+A login ends after 30 days without use, and after 180 days at the latest. A new password and archiving end the logins of the user at once. Every user sees their logged in devices in Settings and can log them out.
 
 ## AI assistant
 

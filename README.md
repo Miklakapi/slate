@@ -32,7 +32,7 @@ It is not a calendar or a project manager: there are no due dates, reminders, pr
 - Archive with search, from which a to-do can be restored
 - Open pages update by themselves
 - Users who share the to-dos, each with their own stars
-- Login with a block after failed attempts
+- Login with a block after failed attempts, and a list of the logged in devices
 - MCP server for AI assistants, which cannot edit, archive or delete
 - Logs to Grafana Loki
 - Layout for phones and desktops
