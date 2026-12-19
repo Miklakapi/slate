@@ -67,6 +67,11 @@ func (s Store) inTransaction(change func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 
+// DB is for those who keep tables of their own in the same database.
+func (s Store) DB() *sql.DB {
+	return s.db
+}
+
 func (s Store) Close() error {
 	return s.db.Close()
 }
