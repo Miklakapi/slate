@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Miklakapi/weblogin"
+
 	"github.com/Miklakapi/slate/internal/config"
 	"github.com/Miklakapi/slate/internal/store"
 )
@@ -25,7 +27,7 @@ func handler(t *testing.T) (http.Handler, store.Store) {
 	}
 	t.Cleanup(func() { db.Close() })
 
-	h, err := New(config.Config{LoginAttempts: 3, BlockFor: time.Hour}, db)
+	h, err := New(config.Config{Login: weblogin.Config{LoginAttempts: 3, BlockFor: time.Hour}}, db)
 	if err != nil {
 		t.Fatal(err)
 	}

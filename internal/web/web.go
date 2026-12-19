@@ -25,15 +25,13 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	proxies, err := cfg.Proxies()
+	proxies, err := weblogin.ParseProxies(cfg.Login.TrustedProxies)
 	if err != nil {
 		return nil, err
 	}
 	a := accounts{db}
 	auth := weblogin.New(sessions, a, weblogin.Lifetimes{})
-	lib, err := weblogin.NewWeb("slate", auth, weblogin.Config{
-		LoginAttempts: cfg.LoginAttempts, BlockFor: cfg.BlockFor, TrustedProxies: cfg.TrustedProxies,
-	})
+	lib, err := weblogin.NewWeb("slate", auth, cfg.Login)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +49,7 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 	e := newEvents()
 	routes(mux, db, l, e)
 
-	tools := bearer(db, newGuard(cfg), proxies, mcptools.New(db, e.announce))
+	tools := bearer(db, weblogin.NewGuard(cfg.Login.LoginAttempts, cfg.Login.BlockFor), proxies, mcptools.New(db, e.announce))
 	mux.Handle("POST /mcp", tools)
 	mux.Handle("GET /mcp", tools)
 

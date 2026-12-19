@@ -1,9 +1,8 @@
 package config
 
 import (
-	"time"
-
 	"github.com/Miklakapi/lokislog"
+	"github.com/Miklakapi/weblogin"
 )
 
 type Config struct {
@@ -11,9 +10,7 @@ type Config struct {
 	Database string    `yaml:"database"` // SQLite file. Default /data/slate.db.
 	Log      LogConfig `yaml:"log"`
 
-	LoginAttempts  int           `yaml:"login_attempts"`  // Wrong passwords before a block. Default 5, -1 means no limit.
-	BlockFor       time.Duration `yaml:"block_for"`       // Default 1h.
-	TrustedProxies []string      `yaml:"trusted_proxies"` // Addresses whose X-Forwarded-For is believed.
+	Login weblogin.Config `yaml:",inline"` // login_attempts, block_for and trusted_proxies.
 }
 
 // Only Loki is filtered by the level. The container log gets everything.

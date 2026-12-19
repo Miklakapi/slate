@@ -7,10 +7,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net/netip"
 	"os"
 	"strings"
-	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -74,43 +72,15 @@ func read(path string) ([]byte, error) {
 func normalize(cfg *Config) {
 	cfg.Listen = cmp.Or(strings.TrimSpace(cfg.Listen), ":8080")
 	cfg.Database = cmp.Or(strings.TrimSpace(cfg.Database), "/data/slate.db")
-	cfg.LoginAttempts = cmp.Or(cfg.LoginAttempts, 5)
-	cfg.BlockFor = cmp.Or(cfg.BlockFor, time.Hour)
 	cfg.Log.Level = cmp.Or(strings.ToLower(strings.TrimSpace(cfg.Log.Level)), "info")
 }
 
 func validate(cfg Config) error {
-	if cfg.LoginAttempts < -1 {
-		return fmt.Errorf("config: login_attempts must be positive, or -1 for no limit (got: %d)", cfg.LoginAttempts)
-	}
-	if cfg.BlockFor < 0 {
-		return errors.New("config: block_for must be positive (e.g. 1h)")
-	}
-	if _, err := cfg.Proxies(); err != nil {
-		return err
+	if err := cfg.Login.Validate(); err != nil {
+		return fmt.Errorf("config: %w", err)
 	}
 
 	return validateLog(cfg.Log)
-}
-
-// Proxies are the trusted ones, each given as an address or a network like 172.16.0.0/12.
-func (c Config) Proxies() ([]netip.Prefix, error) {
-	var proxies []netip.Prefix
-
-	for _, entry := range c.TrustedProxies {
-		if address, err := netip.ParseAddr(entry); err == nil {
-			proxies = append(proxies, netip.PrefixFrom(address, address.BitLen()))
-			continue
-		}
-
-		network, err := netip.ParsePrefix(entry)
-		if err != nil {
-			return nil, fmt.Errorf("config: trusted_proxies needs addresses or networks (got: %q)", entry)
-		}
-		proxies = append(proxies, network)
-	}
-
-	return proxies, nil
 }
 
 func validateLog(log LogConfig) error {

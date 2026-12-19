@@ -7,7 +7,8 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
-	"time"
+
+	"github.com/Miklakapi/weblogin"
 
 	"github.com/Miklakapi/slate/internal/store"
 )
@@ -44,9 +45,9 @@ func hashToken(token string) []byte {
 	return hash[:]
 }
 
-// bearer lets in who sends a token of a user. Wrong ones count like wrong passwords,
-// though apart from them, so a working assistant does not forgive mistakes on the login page.
-func bearer(db store.Store, guard *guard, proxies []netip.Prefix, next http.Handler) http.Handler {
+// bearer lets in who sends a token of a user. Wrong ones are blocked like wrong
+// passwords, but counted apart from them.
+func bearer(db store.Store, guard *weblogin.Guard, proxies []netip.Prefix, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		given, sent := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !sent {
@@ -54,13 +55,10 @@ func bearer(db store.Store, guard *guard, proxies []netip.Prefix, next http.Hand
 			return
 		}
 
-		address := clientAddress(r, proxies)
+		address := weblogin.ClientAddress(r, proxies)
 
-		var err error
-		ok, blocked := guard.try(address, time.Now(), func() bool {
-			var known bool
-			known, err = db.MCPTokenKnown(hashToken(given))
-			return known
+		ok, blocked, err := guard.Try(address, func() (bool, error) {
+			return db.MCPTokenKnown(hashToken(given))
 		})
 		switch {
 		case err != nil:
