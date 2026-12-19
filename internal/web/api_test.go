@@ -74,37 +74,7 @@ func TestRefusals(t *testing.T) {
 
 func TestOpenPagesHearAboutChanges(t *testing.T) {
 	h, access, _ := setUp(t)
-	server := httptest.NewServer(h)
-	defer server.Close()
-
-	listen, err := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/api/events", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	listen.AddCookie(access)
-	stream, err := server.Client().Do(listen)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stream.Body.Close()
-
-	lines := make(chan string)
-	go func() {
-		for scanner := bufio.NewScanner(stream.Body); scanner.Scan(); {
-			if line := scanner.Text(); line != "" {
-				lines <- line
-			}
-		}
-	}()
-	next := func() string {
-		select {
-		case line := <-lines:
-			return line
-		case <-time.After(5 * time.Second):
-			t.Fatal("nothing heard")
-			return ""
-		}
-	}
+	next := listen(t, h, access)
 
 	if line := next(); line != ": listening" {
 		t.Fatalf("first line = %q", line)
@@ -112,5 +82,58 @@ func TestOpenPagesHearAboutChanges(t *testing.T) {
 	call(t, h, access, "POST", "/api/spaces", `{"name": "Coding"}`, 200)
 	if line := next(); line != "data: changed" {
 		t.Errorf("after a change = %q", line)
+	}
+}
+
+func TestEventsEndWithTheSession(t *testing.T) {
+	defer func(usual time.Duration) { sessionCheck = usual }(sessionCheck)
+	sessionCheck = 10 * time.Millisecond
+
+	h, access, refresh := setUp(t)
+	next := listen(t, h, access)
+	next()
+	request(h, http.MethodPost, "/api/logout", "", refresh)
+
+	if line := next(); line != "" {
+		t.Errorf("after the logout = %q", line)
+	}
+}
+
+// listen opens the event stream on a real server and returns its lines one by one, "" when it has ended.
+func listen(t *testing.T, h http.Handler, access *http.Cookie) (next func() string) {
+	t.Helper()
+	server := httptest.NewServer(h)
+	t.Cleanup(server.Close) // After the stream, as cleanups run backwards.
+
+	open, err := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/api/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open.AddCookie(access)
+	stream, err := server.Client().Do(open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { stream.Body.Close() })
+
+	lines := make(chan string)
+	go func() {
+		defer close(lines)
+		for scanner := bufio.NewScanner(stream.Body); scanner.Scan(); {
+			if line := scanner.Text(); line != "" {
+				lines <- line
+			}
+		}
+	}()
+
+	return func() string {
+		t.Helper()
+		select {
+		case line := <-lines:
+			return line
+		case <-time.After(5 * time.Second):
+			t.Fatal("nothing heard")
+			return ""
+		}
 	}
 }

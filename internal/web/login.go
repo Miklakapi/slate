@@ -1,15 +1,21 @@
 package web
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/Miklakapi/weblogin"
 
 	"github.com/Miklakapi/slate/internal/store"
 )
 
+// How often an answer that lasts long asks whether its session is still there.
+var sessionCheck = 30 * time.Second
+
 type login struct {
+	auth     weblogin.Auth
 	store    store.Store
 	accounts accounts
 	web      weblogin.Web
@@ -52,6 +58,38 @@ func (l login) requireAdmin(next userHandler) http.HandlerFunc {
 
 		next(w, r, user)
 	})
+}
+
+// untilLogout ends an answer that lasts long, such as a stream, when its session ends.
+func (l login) untilLogout(next http.HandlerFunc) http.HandlerFunc {
+	return l.web.Require(func(w http.ResponseWriter, r *http.Request, session weblogin.Session) {
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		go l.cancelWithSession(ctx, cancel, session, sessionCheck)
+
+		next(w, r.WithContext(ctx))
+	})
+}
+
+func (l login) cancelWithSession(ctx context.Context, cancel context.CancelFunc, session weblogin.Session, every time.Duration) {
+	check := time.NewTicker(every)
+	defer check.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-check.C:
+			// Ended also when it cannot be told, the page then asks to be let in again.
+			if active, err := l.auth.Active(ctx, session); !active {
+				if err != nil && ctx.Err() == nil {
+					slog.Error("session not checked", "error", err)
+				}
+				cancel()
+				return
+			}
+		}
+	}
 }
 
 func fail(w http.ResponseWriter, message string, err error) {

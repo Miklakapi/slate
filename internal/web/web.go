@@ -35,7 +35,7 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := login{store: db, accounts: a, web: lib}
+	l := login{auth: auth, store: db, accounts: a, web: lib}
 
 	// The directory is embedded, so it cannot be missing.
 	files, _ := fs.Sub(static, "static")
@@ -61,7 +61,7 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 func routes(mux *http.ServeMux, db store.Store, l login, e *events) {
 	s, t, u, m := spaces{db}, todos{db}, users{db}, mcpTokens{db}
 
-	mux.HandleFunc("GET /api/events", l.require(e.stream))
+	mux.HandleFunc("GET /api/events", l.untilLogout(l.require(e.stream)))
 
 	mux.HandleFunc("GET /api/spaces", l.require(read(s.list)))
 	mux.HandleFunc("POST /api/spaces", l.require(e.change(s.add)))
