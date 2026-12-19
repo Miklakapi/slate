@@ -35,17 +35,9 @@ CREATE TABLE IF NOT EXISTS stars (
     PRIMARY KEY (user_id, todo_id)
 );
 
--- The key that signs the login tokens, made by Slate itself.
-CREATE TABLE IF NOT EXISTS secret (
-    id    INTEGER PRIMARY KEY CHECK (id = 1),
-    value BLOB    NOT NULL
-);
-
--- Refresh tokens that still work.
-CREATE TABLE IF NOT EXISTS tokens (
-    id      TEXT    PRIMARY KEY,
-    expires INTEGER NOT NULL
-);
+-- Left by the login Slate had before weblogin.
+DROP TABLE IF EXISTS tokens;
+DROP TABLE IF EXISTS secret;
 
 -- The tokens of the AI assistants of a user, kept only as hashes.
 CREATE TABLE IF NOT EXISTS mcp_tokens (
