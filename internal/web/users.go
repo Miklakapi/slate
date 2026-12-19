@@ -4,10 +4,14 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Miklakapi/weblogin"
+
 	"github.com/Miklakapi/slate/internal/store"
 )
 
 type users struct{ store store.Store }
+
+type credentials struct{ Username, Password string }
 
 type userResponse struct {
 	ID       int64  `json:"id"`
@@ -36,7 +40,7 @@ func (u users) add(r *http.Request, _ store.User) (any, error) {
 	if username == "" {
 		return nil, invalid("a username is required")
 	}
-	hash, err := hashPassword(given.Password)
+	hash, err := weblogin.HashPassword(given.Password)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +71,7 @@ func withTemporaryPassword(r *http.Request, save func(int64, []byte) error) (any
 	if err != nil {
 		return nil, err
 	}
-	hash, err := hashPassword(given.Password)
+	hash, err := weblogin.HashPassword(given.Password)
 	if err != nil {
 		return nil, err
 	}

@@ -2,12 +2,11 @@
 package web
 
 import (
-	"crypto/rand"
 	"embed"
 	"io/fs"
 	"net/http"
 
-	"golang.org/x/crypto/bcrypt"
+	"github.com/Miklakapi/weblogin"
 
 	"github.com/Miklakapi/slate/internal/config"
 	"github.com/Miklakapi/slate/internal/mcptools"
@@ -22,7 +21,7 @@ var static embed.FS
 
 // New serves the files of the page to everybody, the data needs a login, or a token over MCP.
 func New(cfg config.Config, db store.Store) (http.Handler, error) {
-	secret, err := db.Secret()
+	sessions, err := weblogin.NewSQLite(db.DB())
 	if err != nil {
 		return nil, err
 	}
@@ -30,24 +29,25 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	decoy, err := bcrypt.GenerateFromPassword([]byte(rand.Text()), bcrypt.DefaultCost)
+	a := accounts{db}
+	auth := weblogin.New(sessions, a, weblogin.Lifetimes{})
+	lib, err := weblogin.NewWeb("slate", auth, weblogin.Config{
+		LoginAttempts: cfg.LoginAttempts, BlockFor: cfg.BlockFor, TrustedProxies: cfg.TrustedProxies,
+	})
 	if err != nil {
 		return nil, err
 	}
-	l := login{store: db, tokens: tokens{secret: secret, store: db}, guard: newGuard(cfg), proxies: proxies, decoy: decoy}
+	l := login{store: db, accounts: a, web: lib}
 
 	// The directory is embedded, so it cannot be missing.
 	files, _ := fs.Sub(static, "static")
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(files))
-	mux.HandleFunc("GET /api/account", l.account)
-	mux.HandleFunc("POST /api/account", l.setUp)
+	lib.Routes(mux)
+	lib.SetUpRoutes(mux, a)
 	mux.HandleFunc("GET /api/me", l.requireSession(l.me))
 	mux.HandleFunc("PUT /api/account/password", l.requireSession(l.changePassword))
-	mux.HandleFunc("POST /api/login", l.logIn)
-	mux.HandleFunc("POST /api/refresh", l.refresh)
-	mux.HandleFunc("POST /api/logout", l.logOut)
 	e := newEvents()
 	routes(mux, db, l, e)
 

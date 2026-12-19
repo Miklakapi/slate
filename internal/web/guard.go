@@ -12,6 +12,8 @@ import (
 	"github.com/Miklakapi/slate/internal/config"
 )
 
+const retryDelay = time.Second
+
 // guard blocks an address for a while after too many wrong passwords. It is kept in
 // memory, so a restart lets everybody in again.
 type guard struct {

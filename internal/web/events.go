@@ -9,8 +9,10 @@ import (
 	"github.com/Miklakapi/slate/internal/store"
 )
 
-// A silent connection is closed by proxies.
-const keepAlive = 30 * time.Second
+const (
+	keepAlive  = 30 * time.Second // A silent connection is closed by proxies.
+	streamLast = 15 * time.Minute
+)
 
 // events tell the open pages that something changed, so they load it again.
 type events struct {
@@ -59,8 +61,8 @@ func (e *events) listen() (news chan struct{}, stop func()) {
 	}
 }
 
-// stream sends server-sent events. It ends with the access token, so the page
-// has to show a valid one again.
+// stream sends server-sent events. It ends after a while, so the page has to show
+// a valid access token again.
 func (e *events) stream(w http.ResponseWriter, r *http.Request, _ store.User) {
 	news, stop := e.listen()
 	defer stop()
@@ -76,7 +78,7 @@ func (e *events) stream(w http.ResponseWriter, r *http.Request, _ store.User) {
 
 	ping := time.NewTicker(keepAlive)
 	defer ping.Stop()
-	end := time.After(accessToken.lasts)
+	end := time.After(streamLast)
 
 	for open := send(": listening\n\n"); open; {
 		select {

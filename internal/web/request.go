@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/Miklakapi/weblogin"
+
 	"github.com/Miklakapi/slate/internal/store"
 )
 
@@ -33,11 +35,11 @@ func answer(w http.ResponseWriter, body any, err error) {
 	var reason invalid
 
 	switch {
-	case errors.As(err, &reason), errors.Is(err, store.ErrNoTitle), errors.Is(err, store.ErrTooDeep), errors.Is(err, store.ErrSubtaskStar), errors.Is(err, store.ErrWrongName):
+	case errors.As(err, &reason), errors.Is(err, store.ErrNoTitle), errors.Is(err, store.ErrTooDeep), errors.Is(err, store.ErrSubtaskStar), errors.Is(err, store.ErrWrongName), errors.Is(err, weblogin.ErrPasswordTooShort), errors.Is(err, weblogin.ErrPasswordTooLong):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, store.ErrNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, store.ErrNameTaken), errors.Is(err, store.ErrAdminReady):
+	case errors.Is(err, store.ErrNameTaken):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		fail(w, "request failed", err)

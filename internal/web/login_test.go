@@ -112,6 +112,15 @@ func TestNewUserChangesThePasswordFirst(t *testing.T) {
 		t.Errorf("a user who is not the admin adds a user: %d", code)
 	}
 
+	reset := `{"password": "temporary two"}`
+	if code := request(h, http.MethodPut, "/api/users/2/password", reset, admin).Code; code != 204 {
+		t.Fatalf("reset: %d", code)
+	}
+	if code := request(h, http.MethodGet, "/api/me", "", fresh).Code; code != 401 {
+		t.Errorf("after a reset: %d", code)
+	}
+	fresh, _ = session(t, request(h, http.MethodPost, "/api/login", `{"username": "guest", "password": "temporary two"}`))
+
 	if code := request(h, http.MethodDelete, "/api/users/2", "", admin).Code; code != 204 {
 		t.Fatalf("archive: %d", code)
 	}
