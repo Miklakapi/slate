@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -204,4 +205,29 @@ func TestBlockedLogin(t *testing.T) {
 	if got := code("correct horse"); got != 429 {
 		t.Errorf("right password while blocked: %d", got)
 	}
+}
+
+func TestADeviceCanBeLoggedOut(t *testing.T) {
+	h, access, _ := setUp(t)
+	other, otherRefresh := session(t, request(h, http.MethodPost, "/api/login", owner))
+
+	var devices []struct {
+		ID      string
+		Current bool
+	}
+	list := call(t, h, access, "GET", "/api/sessions", "", 200)
+	if err := json.Unmarshal([]byte(list), &devices); err != nil || len(devices) != 2 {
+		t.Fatalf("devices: %s", list)
+	}
+	for _, device := range devices {
+		if !device.Current {
+			call(t, h, access, "DELETE", "/api/sessions/"+device.ID, "", 204)
+		}
+	}
+
+	call(t, h, other, "GET", "/api/me", "", 401)
+	if code := refreshStatus(h, otherRefresh); code != 401 {
+		t.Errorf("a refresh of the logged out device: %d", code)
+	}
+	call(t, h, access, "GET", "/api/me", "", 200)
 }

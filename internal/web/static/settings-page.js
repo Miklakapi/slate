@@ -1,6 +1,7 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
 import { call } from './api.js'
 import { change, emit } from './html.js'
+import { deviceName } from './device-name.js'
 import { colors, controls, glass, page, styleTag } from './styles.js'
 import './color-picker.js'
 
@@ -51,6 +52,11 @@ styleTag(
 
     .row .end {
         margin-left: auto;
+    }
+
+    .device {
+        display: flex;
+        flex-direction: column;
     }
 
     .row button:not(.title) {
@@ -111,6 +117,8 @@ class SettingsPage extends LitElement {
         tokenError: { state: true },
         token: { state: true },
         copied: { state: true },
+        devices: { state: true },
+        deviceError: { state: true },
     }
 
     constructor() {
@@ -120,6 +128,8 @@ class SettingsPage extends LitElement {
         this.tokenError = ''
         this.token = ''
         this.copied = false
+        this.devices = []
+        this.deviceError = ''
     }
 
     // Password managers do not fill fields inside a shadow root.
@@ -130,6 +140,7 @@ class SettingsPage extends LitElement {
     connectedCallback() {
         super.connectedCallback()
         this.loadTokens()
+        this.loadDevices()
     }
 
     async loadTokens() {
@@ -179,6 +190,36 @@ class SettingsPage extends LitElement {
         })
     }
 
+    async loadDevices() {
+        this.devices = await call('GET', 'sessions')
+    }
+
+    async logOutDevices(path) {
+        try {
+            await call('DELETE', path)
+            this.deviceError = ''
+        } catch (error) {
+            this.deviceError = error.message
+        }
+        await this.loadDevices()
+    }
+
+    askToLogOut({ id, userAgent }) {
+        emit(this, 'ask', {
+            title: `Log out ${deviceName(userAgent)}?`,
+            action: 'Log out',
+            confirm: () => this.logOutDevices(`sessions/${id}`),
+        })
+    }
+
+    askToLogOutOthers() {
+        emit(this, 'ask', {
+            title: 'Log out every device except this one?',
+            action: 'Log out',
+            confirm: () => this.logOutDevices('sessions'),
+        })
+    }
+
     edit({ id, name, color }, changes) {
         change(this, 'PUT', `spaces/${id}`, { name, color, ...changes })
     }
@@ -217,6 +258,8 @@ class SettingsPage extends LitElement {
             await call('PUT', 'account/password', { password, newPassword })
             this.notice = 'Password changed'
             form.reset()
+            // The other devices are logged out by it.
+            await this.loadDevices()
         } catch (error) {
             this.notice = error.message
         }
@@ -248,7 +291,8 @@ class SettingsPage extends LitElement {
     render() {
         return html`
             <header class="glass"><h1>Settings</h1></header>
-            ${this.renderSpaces()} ${this.renderAssistant()} ${this.renderPassword()} ${this.me.admin ? this.renderUsers() : ''}
+            ${this.renderSpaces()} ${this.renderAssistant()} ${this.renderPassword()} ${this.renderDevices()}
+            ${this.me.admin ? this.renderUsers() : ''}
         `
     }
 
@@ -348,6 +392,45 @@ class SettingsPage extends LitElement {
                     </form>
                 </div>
             </section>
+        `
+    }
+
+    renderDevices() {
+        return html`
+            <section>
+                <h2>Logged in devices</h2>
+                <div class="card">
+                    <div class="list">
+                        ${repeat(
+                            this.devices,
+                            (device) => device.id,
+                            (device) => this.renderDevice(device),
+                        )}
+                    </div>
+                    ${this.devices.length > 1
+                        ? html`<div class="row">
+                              <button class="danger end" @click=${this.askToLogOutOthers}>Log out all others</button>
+                          </div>`
+                        : ''}
+                    ${this.deviceError ? html`<div class="error" role="alert">${this.deviceError}</div>` : ''}
+                </div>
+            </section>
+        `
+    }
+
+    renderDevice(device) {
+        const { userAgent, address, refreshed, current } = device
+
+        return html`
+            <div class="row">
+                <div class="device">
+                    <span>${deviceName(userAgent)}</span>
+                    <span class="context">${address}, active ${new Date(refreshed).toLocaleString()}</span>
+                </div>
+                ${current
+                    ? html`<span class="badge end">this device</span>`
+                    : html`<button class="danger end" @click=${() => this.askToLogOut(device)}>Log out</button>`}
+            </div>
         `
     }
 

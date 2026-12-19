@@ -43,6 +43,7 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(files))
 	lib.Routes(mux)
+	lib.DeviceRoutes(mux)
 	lib.SetUpRoutes(mux, a)
 	mux.HandleFunc("GET /api/me", l.requireSession(l.me))
 	mux.HandleFunc("PUT /api/account/password", l.requireSession(l.changePassword))
