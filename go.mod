@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/Miklakapi/lokislog v0.2.0
-	github.com/Miklakapi/weblogin v0.1.0
+	github.com/Miklakapi/weblogin v0.2.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.64.0
