@@ -45,11 +45,13 @@ class AuthForm extends LitElement {
     static properties = {
         mode: {},
         error: { state: true },
+        codeRequired: { state: true },
     }
 
     constructor() {
         super()
         this.error = ''
+        this.codeRequired = false
     }
 
     // Password managers do not fill fields inside a shadow root.
@@ -73,13 +75,35 @@ class AuthForm extends LitElement {
             // A wrong login must not be sent again after a refresh, it would count twice.
             const response = await (this.mode === 'change' ? request(path, options) : fetch(path, options))
             if (!response.ok) {
-                this.error = await response.text()
+                this.refused((await response.text()).trim())
                 return
             }
 
             emit(this, 'entered')
         } catch (error) {
             this.error = `Cannot reach Slate: ${error.message}`
+        }
+    }
+
+    // The second step is asked for only after a good password.
+    refused(reason) {
+        if (reason !== 'code required') {
+            this.error = reason
+            return
+        }
+
+        this.error = ''
+        // After a reset the new password is saved, but the code still has to be given at the login.
+        if (this.mode === 'setup') {
+            emit(this, 'entered')
+            return
+        }
+        this.codeRequired = true
+    }
+
+    updated(changed) {
+        if (changed.has('codeRequired') && this.codeRequired) {
+            this.querySelector('[name=code]').focus()
         }
     }
 
@@ -101,6 +125,7 @@ class AuthForm extends LitElement {
             return html`
                 <input name="username" placeholder="Username" autocomplete="username" required />
                 ${this.renderPassword('password', 'Password', 'current-password')}
+                ${this.codeRequired ? this.renderCode() : ''}
             `
         }
 
@@ -116,6 +141,10 @@ class AuthForm extends LitElement {
             ${this.renderPassword('newPassword', 'New password', 'new-password')}
             ${this.renderPassword('repeat', 'Repeat the new password', 'new-password')}
         `
+    }
+
+    renderCode() {
+        return html`<input name="code" inputmode="numeric" placeholder="Code from the authenticator app" autocomplete="one-time-code" required />`
     }
 
     renderPassword(name, label, autocomplete) {
