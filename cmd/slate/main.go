@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/Miklakapi/slate/internal/store"
 	"github.com/Miklakapi/slate/internal/version"
 	"github.com/Miklakapi/slate/internal/web"
+	"github.com/Miklakapi/weblogin"
 )
 
 const (
@@ -49,12 +51,11 @@ func start(flags cli.CLI) int {
 		return exitError
 	}
 
-	if flags.ResetPassword {
-		if err := resetPassword(cfg); err != nil {
+	if flags.ResetPassword || flags.DisableTOTP {
+		if err := recoverAdmin(cfg, flags); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return exitError
 		}
-		fmt.Println("The admin has no password now. Open Slate to set a new one.")
 		return 0
 	}
 
@@ -86,14 +87,38 @@ func run(cfg config.Config) error {
 	return serve(ctx, cfg.Listen, handler)
 }
 
-func resetPassword(cfg config.Config) error {
+// recoverAdmin takes away what keeps the admin from logging in, as the flags ask.
+func recoverAdmin(cfg config.Config, flags cli.CLI) error {
 	db, err := store.Open(cfg.Database)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
 
-	return db.ResetAdmin()
+	if flags.ResetPassword {
+		if err := db.ResetAdmin(); err != nil {
+			return err
+		}
+		fmt.Println("The admin has no password now. Open Slate to set a new one.")
+	}
+
+	if flags.DisableTOTP {
+		if err := disableAdminTOTP(db); err != nil {
+			return err
+		}
+		fmt.Println("The admin logs in without a code now.")
+	}
+
+	return nil
+}
+
+func disableAdminTOTP(db store.Store) error {
+	logins, err := weblogin.NewSQLite(db.DB())
+	if err != nil {
+		return err
+	}
+
+	return logins.DeleteTOTP(context.Background(), strconv.Itoa(store.AdminID))
 }
 
 // serve answers until the context ends, and lets the requests in progress finish.

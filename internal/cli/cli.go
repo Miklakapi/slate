@@ -11,6 +11,7 @@ type CLI struct {
 	Version    bool
 
 	ResetPassword bool
+	DisableTOTP   bool
 }
 
 func ParseFlags() (CLI, error) {
@@ -23,6 +24,7 @@ func ParseFlags() (CLI, error) {
 	flag.BoolVar(&cfg.Version, "v", false, "Shorthand for --version")
 
 	flag.BoolVar(&cfg.ResetPassword, "reset-password", false, "Remove the password of the admin, so the next visit sets a new one")
+	flag.BoolVar(&cfg.DisableTOTP, "disable-totp", false, "Turn the two-step login of the admin off, for a lost phone")
 
 	flag.Parse()
 
