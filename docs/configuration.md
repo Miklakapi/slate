@@ -44,6 +44,18 @@ A password has 8 to 72 characters. If the admin forgets it, run `slate --reset-p
 
 A login ends after 30 days without use, and after 180 days at the latest. A new password and archiving end the logins of the user at once. Every user sees their logged in devices in Settings and can log them out.
 
+## Two-step login
+
+Every user can turn it on in Settings, and then every login also asks for a code from an authenticator app. Turning it on logs out the user's other devices. A new password leaves it on, archiving turns it off. MCP tokens work without a code.
+
+A code works once. After 5 wrong codes the user's codes are blocked for an hour, this cannot be configured. The codes depend on the time, so the clock of the server has to be right. The database keeps their secrets unencrypted, so keep its backups private.
+
+There are no recovery codes. For a lost phone:
+
+- a user who is still logged in somewhere turns it off in Settings with the password,
+- otherwise the admin turns it off in Users,
+- the admin who is not logged in anywhere runs `slate --disable-totp`, with Compose `docker compose exec slate slate --disable-totp`.
+
 ## AI assistant
 
 An assistant connects over MCP to `/mcp`. Every user creates named tokens in Settings, one for each assistant. A token is shown once, and the assistant sends it as `Authorization: Bearer <token>`. It works until it is removed or its user is archived, also after a password change.
