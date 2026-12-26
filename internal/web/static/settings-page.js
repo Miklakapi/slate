@@ -1,5 +1,6 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
 import { call } from './api.js'
+import { copy } from './clipboard.js'
 import { change, emit } from './html.js'
 import { deviceName } from './device-name.js'
 import { colors, controls, glass, page, styleTag } from './styles.js'
@@ -99,6 +100,11 @@ styleTag(
         min-width: 0;
     }
 
+    .stack img {
+        width: 200px;
+        border-radius: 12px;
+    }
+
     .stack div {
         display: flex;
         align-items: center;
@@ -119,6 +125,9 @@ class SettingsPage extends LitElement {
         copied: { state: true },
         devices: { state: true },
         deviceError: { state: true },
+        secondStep: { state: true },
+        newSecret: { state: true },
+        secondStepError: { state: true },
     }
 
     constructor() {
@@ -127,9 +136,12 @@ class SettingsPage extends LitElement {
         this.tokens = []
         this.tokenError = ''
         this.token = ''
-        this.copied = false
+        this.copied = ''
         this.devices = []
         this.deviceError = ''
+        this.secondStep = null
+        this.newSecret = null
+        this.secondStepError = ''
     }
 
     // Password managers do not fill fields inside a shadow root.
@@ -141,6 +153,7 @@ class SettingsPage extends LitElement {
         super.connectedCallback()
         this.loadTokens()
         this.loadDevices()
+        this.loadSecondStep()
     }
 
     async loadTokens() {
@@ -152,7 +165,6 @@ class SettingsPage extends LitElement {
         const form = event.target
         await this.changeTokens(async () => {
             this.token = (await call('POST', 'mcp-tokens', Object.fromEntries(new FormData(form)))).token
-            this.copied = false
             form.reset()
         })
     }
@@ -175,11 +187,8 @@ class SettingsPage extends LitElement {
         await this.loadTokens()
     }
 
-    // The clipboard API is missing over plain HTTP, so the field is copied as a selection.
-    copyToken(event) {
-        event.preventDefault()
-        event.target.previousElementSibling.select()
-        this.copied = document.execCommand('copy')
+    async copy(value) {
+        this.copied = (await copy(value)) ? value : ''
     }
 
     askToRemoveToken({ id, name }) {
@@ -217,6 +226,57 @@ class SettingsPage extends LitElement {
             title: 'Log out every device except this one?',
             action: 'Log out',
             confirm: () => this.logOutDevices('sessions'),
+        })
+    }
+
+    async loadSecondStep() {
+        this.secondStep = await call('GET', 'totp')
+    }
+
+    async askForSecret(event) {
+        event.preventDefault()
+        const { password } = Object.fromEntries(new FormData(event.target))
+        await this.changeSecondStep(async () => {
+            this.newSecret = await call('POST', 'totp', { username: this.me.username, password })
+        })
+    }
+
+    async turnOnSecondStep(event) {
+        event.preventDefault()
+        const fields = Object.fromEntries(new FormData(event.target))
+        await this.changeSecondStep(async () => {
+            await call('POST', 'totp/enable', fields)
+            this.newSecret = null
+            // The other devices are logged out by it.
+            await this.loadDevices()
+        })
+    }
+
+    async turnOffSecondStep(password) {
+        await this.changeSecondStep(() => call('DELETE', 'totp', { username: this.me.username, password }))
+    }
+
+    async changeSecondStep(change) {
+        try {
+            await change()
+            this.secondStepError = ''
+        } catch (error) {
+            this.secondStepError = error.message
+        }
+        await this.loadSecondStep()
+    }
+
+    cancelSecondStep() {
+        this.newSecret = null
+        this.secondStepError = ''
+    }
+
+    askToTurnOffSecondStep() {
+        emit(this, 'ask', {
+            title: 'Turn off the two-step login? The password alone will be enough to log in.',
+            action: 'Turn off',
+            field: { type: 'password', label: 'Password', autocomplete: 'current-password' },
+            confirm: (password) => this.turnOffSecondStep(password),
         })
     }
 
@@ -291,8 +351,8 @@ class SettingsPage extends LitElement {
     render() {
         return html`
             <header class="glass"><h1>Settings</h1></header>
-            ${this.renderSpaces()} ${this.renderAssistant()} ${this.renderPassword()} ${this.renderDevices()}
-            ${this.me.admin ? this.renderUsers() : ''}
+            ${this.renderSpaces()} ${this.renderAssistant()} ${this.renderPassword()} ${this.renderSecondStep()}
+            ${this.renderDevices()} ${this.me.admin ? this.renderUsers() : ''}
         `
     }
 
@@ -368,11 +428,17 @@ class SettingsPage extends LitElement {
                     Add an HTTP MCP server to your assistant: the address of Slate ending in /mcp, with the header “Authorization: Bearer
                     &lt;token&gt;”. The token is shown only now.
                 </span>
-                <label>
-                    <input readonly aria-label="Token" .value=${this.token} />
-                    <button @click=${this.copyToken}>${this.copied ? 'Copied' : 'Copy'}</button>
-                </label>
+                ${this.renderCopyable('Token', this.token)}
             </div>
+        `
+    }
+
+    renderCopyable(label, value) {
+        return html`
+            <label>
+                <input readonly aria-label=${label} .value=${value} />
+                <button type="button" @click=${() => this.copy(value)}>${this.copied === value ? 'Copied' : 'Copy'}</button>
+            </label>
         `
     }
 
@@ -392,6 +458,59 @@ class SettingsPage extends LitElement {
                     </form>
                 </div>
             </section>
+        `
+    }
+
+    renderSecondStep() {
+        if (!this.secondStep) {
+            return ''
+        }
+
+        return html`
+            <section>
+                <h2>Two-step login</h2>
+                <div class="card">
+                    ${this.secondStep.enabled ? this.renderEnabled() : this.newSecret ? this.renderNewSecret() : this.renderDisabled()}
+                    ${this.secondStepError ? html`<div class="error" role="alert">${this.secondStepError}</div>` : ''}
+                </div>
+            </section>
+        `
+    }
+
+    renderDisabled() {
+        return html`
+            <form class="stack" @submit=${this.askForSecret}>
+                <span class="context">Ask also for a code from an authenticator app at every login.</span>
+                <input name="password" type="password" placeholder="Password" autocomplete="current-password" required />
+                <button class="primary">Turn on</button>
+            </form>
+        `
+    }
+
+    renderNewSecret() {
+        return html`
+            <form class="stack" @submit=${this.turnOnSecondStep}>
+                <span class="context">
+                    Scan the QR code with your authenticator app or type the secret into it, then enter the code it shows. There are no
+                    recovery codes. Your other devices will be logged out.
+                </span>
+                <img src=${this.newSecret.qr} alt="QR code of the secret" />
+                ${this.renderCopyable('Secret', this.newSecret.secret)}
+                <input name="code" inputmode="numeric" placeholder="Code from the app" autocomplete="one-time-code" required />
+                <div>
+                    <button class="primary">Confirm</button>
+                    <button type="button" @click=${this.cancelSecondStep}>Cancel</button>
+                </div>
+            </form>
+        `
+    }
+
+    renderEnabled() {
+        return html`
+            <div class="row">
+                <span>A code is asked for at every login.</span>
+                <button class="danger end" @click=${this.askToTurnOffSecondStep}>Turn off</button>
+            </div>
         `
     }
 

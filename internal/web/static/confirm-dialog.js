@@ -90,14 +90,14 @@ class ConfirmDialog extends LitElement {
         `
     }
 
-    renderField({ type, label, minlength = 0 }) {
+    renderField({ type, label, minlength = 0, autocomplete = type === 'password' ? 'new-password' : 'off' }) {
         return html`
             <input
                 type=${type}
                 aria-label=${label}
                 placeholder=${label}
                 minlength=${minlength}
-                autocomplete=${type === 'password' ? 'new-password' : 'off'}
+                autocomplete=${autocomplete}
                 required
                 autofocus
                 .value=${this.typed}
