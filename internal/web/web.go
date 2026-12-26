@@ -93,6 +93,7 @@ func routes(mux *http.ServeMux, db store.Store, l login, e *events) {
 	mux.HandleFunc("POST /api/users", l.requireAdmin(e.change(u.add)))
 	mux.HandleFunc("PUT /api/users/{id}/password", l.requireAdmin(e.change(u.resetPassword)))
 	mux.HandleFunc("DELETE /api/users/{id}", l.requireAdmin(e.change(u.archive)))
+	mux.HandleFunc("DELETE /api/users/{id}/totp", l.requireAdmin(e.change(u.disableTOTP)))
 	mux.HandleFunc("POST /api/users/{id}/restore", l.requireAdmin(e.change(u.restore)))
 }
 

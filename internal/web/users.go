@@ -20,17 +20,25 @@ type userResponse struct {
 	ID       int64  `json:"id"`
 	Username string `json:"username"`
 	Archived bool   `json:"archived"`
+	TOTP     bool   `json:"totp"`
 }
 
-func (u users) list(*http.Request, store.User) (any, error) {
+func (u users) list(r *http.Request, _ store.User) (any, error) {
 	all, err := u.store.Users()
+	if err != nil {
+		return nil, err
+	}
 
 	list := []userResponse{}
 	for _, user := range all {
-		list = append(list, userResponse{ID: user.ID, Username: user.Username, Archived: user.Archived})
+		totp, err := u.auth.TOTPEnabled(r.Context(), sessionUserID(user))
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, userResponse{ID: user.ID, Username: user.Username, Archived: user.Archived, TOTP: totp})
 	}
 
-	return list, err
+	return list, nil
 }
 
 func (u users) add(r *http.Request, _ store.User) (any, error) {
@@ -71,6 +79,19 @@ func (u users) archive(r *http.Request, _ store.User) (any, error) {
 	}
 
 	// A restored user sets the second step up again.
+	return nil, u.auth.DisableTOTP(r.Context(), sessionUserID(store.User{ID: id}))
+}
+
+// disableTOTP is for a user who lost the phone. The admin gives a password for their own one.
+func (u users) disableTOTP(r *http.Request, _ store.User) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	if id == store.AdminID {
+		return nil, store.ErrNotFound
+	}
+
 	return nil, u.auth.DisableTOTP(r.Context(), sessionUserID(store.User{ID: id}))
 }
 

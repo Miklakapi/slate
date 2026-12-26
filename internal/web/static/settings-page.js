@@ -340,6 +340,14 @@ class SettingsPage extends LitElement {
         })
     }
 
+    askToTurnOffSecondStepOf({ id, username }) {
+        emit(this, 'ask', {
+            title: `Turn off the two-step login of ${username}? Their password alone will be enough to log in.`,
+            action: 'Turn off',
+            confirm: () => change(this, 'DELETE', `users/${id}/totp`),
+        })
+    }
+
     askToArchive({ id, username }) {
         emit(this, 'ask', {
             title: `Archive ${username}? They cannot log in until restored.`,
@@ -586,7 +594,10 @@ class SettingsPage extends LitElement {
                     : user.archived
                       ? html`<button class="end" @click=${() => this.askForPassword(user, 'Restore', 'POST', `${path}/restore`)}>Restore</button>`
                       : html`
-                            <button class="end" @click=${() => this.askForPassword(user, 'Reset', 'PUT', `${path}/password`)}>Reset password</button>
+                            ${user.totp ? html`<button class="end" @click=${() => this.askToTurnOffSecondStepOf(user)}>Turn off two-step</button>` : ''}
+                            <button class=${user.totp ? '' : 'end'} @click=${() => this.askForPassword(user, 'Reset', 'PUT', `${path}/password`)}>
+                                Reset password
+                            </button>
                             <button class="danger" @click=${() => this.askToArchive(user)}>Archive</button>
                         `}
             </div>

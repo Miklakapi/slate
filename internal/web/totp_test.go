@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,4 +41,23 @@ func TestArchivingTurnsTheSecondStepOff(t *testing.T) {
 	call(t, h, admin, "POST", "/api/users/2/restore", `{"password": "temporary one"}`, 204)
 
 	session(t, request(h, http.MethodPost, "/api/login", guest))
+}
+
+func TestAdminTurnsTheSecondStepOfAUserOff(t *testing.T) {
+	h, admin, _ := setUp(t)
+	call(t, h, admin, "POST", "/api/users", guest, 200)
+	access, _ := session(t, request(h, http.MethodPost, "/api/login", guest))
+	own := `{"password": "temporary one", "newPassword": "only mine now"}`
+	access, _ = session(t, request(h, http.MethodPut, "/api/account/password", own, access))
+
+	enableTOTP(t, h, access, `{"username": "guest", "password": "only mine now"}`)
+	if list := call(t, h, admin, "GET", "/api/users", "", 200); !strings.Contains(list, `"username":"guest","archived":false,"totp":true`) {
+		t.Errorf("users: %s", list)
+	}
+	call(t, h, access, "DELETE", "/api/users/2/totp", "", 403)
+	call(t, h, admin, "DELETE", "/api/users/1/totp", "", 404)
+
+	call(t, h, admin, "DELETE", "/api/users/2/totp", "", 204)
+
+	session(t, request(h, http.MethodPost, "/api/login", `{"username": "guest", "password": "only mine now"}`))
 }
