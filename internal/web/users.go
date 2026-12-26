@@ -9,7 +9,10 @@ import (
 	"github.com/Miklakapi/slate/internal/store"
 )
 
-type users struct{ store store.Store }
+type users struct {
+	store store.Store
+	auth  weblogin.Auth
+}
 
 type credentials struct{ Username, Password string }
 
@@ -63,7 +66,12 @@ func (u users) archive(r *http.Request, _ store.User) (any, error) {
 		return nil, err
 	}
 
-	return nil, u.store.ArchiveUser(id)
+	if err := u.store.ArchiveUser(id); err != nil {
+		return nil, err
+	}
+
+	// A restored user sets the second step up again.
+	return nil, u.auth.DisableTOTP(r.Context(), sessionUserID(store.User{ID: id}))
 }
 
 func withTemporaryPassword(r *http.Request, save func(int64, []byte) error) (any, error) {

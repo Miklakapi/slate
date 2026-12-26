@@ -44,6 +44,7 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 	mux.Handle("GET /", http.FileServerFS(files))
 	lib.Routes(mux)
 	lib.DeviceRoutes(mux)
+	lib.TOTPRoutes(mux)
 	lib.SetUpRoutes(mux, a)
 	mux.HandleFunc("GET /api/me", l.requireSession(l.me))
 	mux.HandleFunc("PUT /api/account/password", l.requireSession(l.changePassword))
@@ -60,7 +61,7 @@ func New(cfg config.Config, db store.Store) (http.Handler, error) {
 
 // routes are what a user with a password of their own can do.
 func routes(mux *http.ServeMux, db store.Store, l login, e *events) {
-	s, t, u, m := spaces{db}, todos{db}, users{db}, mcpTokens{db}
+	s, t, u, m := spaces{db}, todos{db}, users{db, l.auth}, mcpTokens{db}
 
 	mux.HandleFunc("GET /api/events", l.untilLogout(l.require(e.stream)))
 
@@ -95,10 +96,11 @@ func routes(mux *http.ServeMux, db store.Store, l login, e *events) {
 	mux.HandleFunc("POST /api/users/{id}/restore", l.requireAdmin(e.change(u.restore)))
 }
 
-// The page loads nothing from elsewhere and is not meant to be framed.
+// The page loads nothing from elsewhere, the QR code comes within the answer, and
+// it is not meant to be framed.
 func secure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
