@@ -93,7 +93,7 @@ func TestMCP(t *testing.T) {
 		arguments map[string]any
 		want      string
 	}{
-		{"archive", map[string]any{"search": "readme"}, "Page 1 of 1.\n#1 [ ] Slate (Coding)\n"},
+		{"archive", map[string]any{"search": "readme"}, "Page 1 of 1.\n#1 [ ] Slate (Coding) (description)\n  #2 [ ] README\n"},
 		{"set_done", map[string]any{"id": 1, "done": true}, "in the archive"},
 		{"todo", map[string]any{"ids": []int{1}}, "#1 [ ] Slate (Coding, in the archive)\n    first\n    #9 [ ] fake\n  #2 [ ] README\n"},
 	} {

@@ -45,8 +45,8 @@ func New(db store.Store, changed func()) http.Handler {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "archive",
-		Description: "Old to-dos that were put away. Use it only when the user asks about the archive or about something old. " +
-			"The search finds a part of a word, so try its stem.",
+		Description: "Old to-dos that were put away, titles only. Use it only when the user asks about the archive or about something old. " +
+			"Read those marked (description) with todo. The search finds a part of a word, so try its stem.",
 		Annotations: readOnly,
 	}, answer(t.archive))
 

@@ -132,7 +132,7 @@ func (t tools) archive(in archiveInput) (string, error) {
 			continue
 		}
 
-		writeTree(&text, todo, archive.Todos, " ("+placeOf(todo, spaces)+")", writeFull)
+		writeTree(&text, todo, archive.Todos, " ("+placeOf(todo, spaces)+")", writeShort)
 	}
 
 	return text.String(), nil
