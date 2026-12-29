@@ -11,7 +11,9 @@ import (
 type spacesInput struct{}
 
 type todosInput struct {
-	Space string `json:"space" jsonschema:"name of the space"`
+	Space  string `json:"space,omitempty" jsonschema:"name of a space, all of them by default"`
+	Search string `json:"search,omitempty" jsonschema:"text in titles and descriptions, of subtasks too"`
+	Done   bool   `json:"done,omitempty" jsonschema:"the finished ones too"`
 }
 
 type todoInput struct {
@@ -39,20 +41,34 @@ func (t tools) spaces(spacesInput) (string, error) {
 }
 
 func (t tools) todos(in todosInput) (string, error) {
-	space, err := t.space(in.Space)
+	query := store.Query{Search: in.Search, Done: in.Done}
+	if in.Space != "" {
+		space, err := t.space(in.Space)
+		if err != nil {
+			return "", err
+		}
+		query.SpaceID = space.ID
+	}
+
+	// Stars are not shown, so it does not matter whose to ask for.
+	todos, err := t.store.Found(0, query)
+	if err != nil || len(todos) == 0 {
+		return nothingFound(in.Done), err
+	}
+	spaces, err := t.store.Spaces()
 	if err != nil {
 		return "", err
 	}
-	// Stars are not shown, so it does not matter whose to ask for.
-	todos, err := t.store.Todos(0, space.ID)
-	if err != nil || len(todos) == 0 {
-		return "No to-dos in " + space.Name + ".", err
-	}
 
 	var text strings.Builder
-	for _, todo := range todos {
-		if todo.ParentID == 0 {
-			writeTree(&text, todo, todos, "")
+	for _, space := range spaces {
+		heading := space.Name + ":\n"
+		for _, todo := range todos {
+			if todo.SpaceID == space.ID && todo.ParentID == 0 {
+				text.WriteString(heading)
+				heading = ""
+				writeTree(&text, todo, todos, "", writeShort)
+			}
 		}
 	}
 
@@ -79,7 +95,7 @@ func (t tools) todo(in todoInput) (string, error) {
 		if !todo.Archived.IsZero() {
 			where += ", in the archive"
 		}
-		writeTree(&text, todo, todos, " ("+where+")")
+		writeTree(&text, todo, todos, " ("+where+")", writeFull)
 	}
 	for _, id := range in.IDs {
 		if !slices.ContainsFunc(todos, func(todo store.Todo) bool { return todo.ID == id }) {
@@ -116,7 +132,7 @@ func (t tools) archive(in archiveInput) (string, error) {
 			continue
 		}
 
-		writeTree(&text, todo, archive.Todos, " ("+placeOf(todo, spaces)+")")
+		writeTree(&text, todo, archive.Todos, " ("+placeOf(todo, spaces)+")", writeFull)
 	}
 
 	return text.String(), nil
@@ -147,32 +163,53 @@ func placeOf(todo store.Todo, spaces []store.Space) string {
 	return place
 }
 
+func nothingFound(done bool) string {
+	if done {
+		return "No to-dos found."
+	}
+	return "No unfinished to-dos found."
+}
+
 // belongsTo tells whether the parent of a to-do is in the list, so it is written under it.
 func belongsTo(todo store.Todo, list []store.Todo) bool {
 	return slices.ContainsFunc(list, func(parent store.Todo) bool { return parent.ID == todo.ParentID })
 }
 
+type writer func(text *strings.Builder, todo store.Todo, indent, note string)
+
 // writeTree writes a to-do with those of the list that are its subtasks.
-func writeTree(text *strings.Builder, todo store.Todo, list []store.Todo, note string) {
-	writeTodo(text, todo, "", note)
+func writeTree(text *strings.Builder, todo store.Todo, list []store.Todo, note string, write writer) {
+	write(text, todo, "", note)
 	for _, child := range list {
 		if child.ParentID == todo.ID {
-			writeTodo(text, child, "  ", "")
+			write(text, child, "  ", "")
 		}
 	}
 }
 
-// Every line of a description is indented, so it cannot pose as a to-do.
-func writeTodo(text *strings.Builder, todo store.Todo, indent, note string) {
-	box := "[ ]"
-	if todo.Done {
-		box = "[x]"
+// writeShort writes the title, and tells that there is a description to read.
+func writeShort(text *strings.Builder, todo store.Todo, indent, note string) {
+	if todo.Description != "" {
+		note += " (description)"
 	}
-	fmt.Fprintf(text, "%s#%d %s %s%s\n", indent, todo.ID, box, todo.Title, note)
+	writeTitle(text, todo, indent, note)
+}
+
+// Every line of a description is indented, so it cannot pose as a to-do.
+func writeFull(text *strings.Builder, todo store.Todo, indent, note string) {
+	writeTitle(text, todo, indent, note)
 
 	if todo.Description != "" {
 		for line := range strings.Lines(todo.Description) {
 			fmt.Fprintf(text, "%s    %s\n", indent, strings.TrimRight(line, "\r\n"))
 		}
 	}
+}
+
+func writeTitle(text *strings.Builder, todo store.Todo, indent, note string) {
+	box := "[ ]"
+	if todo.Done {
+		box = "[x]"
+	}
+	fmt.Fprintf(text, "%s#%d %s %s%s\n", indent, todo.ID, box, todo.Title, note)
 }

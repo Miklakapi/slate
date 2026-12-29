@@ -51,6 +51,13 @@ type Filter struct {
 	Page    int    // From 1.
 }
 
+// Query narrows down the to-dos outside the archive.
+type Query struct {
+	Search  string // In titles and descriptions, of subtasks too.
+	SpaceID int64  // 0 means every space.
+	Done    bool   // The finished ones too.
+}
+
 // Archive is one page of the archive: its entries, newest first, with their subtasks.
 type Archive struct {
 	Todos []Todo `json:"todos"`

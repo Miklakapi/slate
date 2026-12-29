@@ -60,6 +60,20 @@ func (s Store) Todos(user, spaceID int64) ([]Todo, error) {
 	return s.list(user, `WHERE space_id = ?2 AND archived = 0 ORDER BY position, id`, spaceID)
 }
 
+// Found are the to-dos outside the archive that the query asks for, with their children.
+func (s Store) Found(user int64, query Query) ([]Todo, error) {
+	const found = `
+		SELECT id FROM todos
+		WHERE archived = 0 AND parent_id IS NULL
+		  AND (?2 = 0 OR space_id = ?2)
+		  AND (?3 = '' OR ` + matching + ` OR EXISTS (
+		      SELECT 1 FROM todos AS child WHERE child.parent_id = todos.id AND child.archived = 0 AND ` + matching + `))
+		  AND (?4 OR done = 0)`
+
+	return s.list(user, `WHERE archived = 0 AND (id IN (`+found+`) OR parent_id IN (`+found+`)) ORDER BY position, id`,
+		query.SpaceID, query.Search, query.Done)
+}
+
 // Picked are the to-dos with these IDs, archived ones too, with their children.
 // A to-do outside the archive comes without the children that are in it.
 func (s Store) Picked(user int64, ids []int64) ([]Todo, error) {

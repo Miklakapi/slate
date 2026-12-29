@@ -31,8 +31,9 @@ func New(db store.Store, changed func()) http.Handler {
 	}, answer(t.spaces))
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        "todos",
-		Description: "The to-dos of a space with their descriptions and subtasks, the finished ones too.",
+		Name: "todos",
+		Description: "The unfinished to-dos with their subtasks, titles only. Read those marked (description) with todo. " +
+			"The search finds a part of a word, so try its stem.",
 		Annotations: readOnly,
 	}, answer(t.todos))
 

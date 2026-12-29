@@ -29,10 +29,12 @@ func (s Store) Wipe(spaceID int64, at time.Time) error {
 	return err
 }
 
+// matching tells whether the text of a to-do has what is searched for.
+const matching = `
+	instr(fold(title || char(10) || description), fold(?3))`
+
 // An entry of the archive is a to-do that was not archived along with its parent.
 const (
-	matching = `
-		instr(fold(title || char(10) || description), fold(?3))`
 	entries = `
 		FROM todos
 		WHERE archived > 0

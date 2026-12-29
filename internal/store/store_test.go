@@ -201,6 +201,34 @@ func TestArchiveIsSearchedAndPaged(t *testing.T) {
 	}
 }
 
+func TestFoundByTextAndState(t *testing.T) {
+	db, space := open(t)
+	home, err := db.AddSpace("Home", "blue")
+	must(t, err)
+	slate := add(t, db, space, 0, "Slate")
+	add(t, db, space, slate, "Zdjęcia do README")
+	logo := add(t, db, space, slate, "Logo")
+	must(t, db.Archive(logo, monday))
+	must(t, db.SetDone(add(t, db, space, 0, "Dotfiles"), true))
+	add(t, db, home, 0, "Zakupy")
+
+	for _, search := range []struct {
+		query Query
+		want  []string
+	}{
+		{Query{}, []string{"Slate", "Zdjęcia do README", "Zakupy"}},
+		{Query{Done: true, SpaceID: space}, []string{"Slate", "Zdjęcia do README", "Dotfiles"}},
+		{Query{Search: "ZDJĘ"}, []string{"Slate", "Zdjęcia do README"}},
+		{Query{Search: "logo"}, nil},
+		{Query{Search: "dotfiles"}, nil},
+	} {
+		got, err := db.Found(1, search.query)
+		if list := titles(t, got, err); !slices.Equal(list, search.want) {
+			t.Errorf("%+v: %v", search.query, list)
+		}
+	}
+}
+
 func TestPickedComeWithoutArchivedChildren(t *testing.T) {
 	db, space := open(t)
 	slate := add(t, db, space, 0, "Slate")
