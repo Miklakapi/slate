@@ -42,6 +42,7 @@ type Space struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Color string `json:"color"`
+	Left  int    `json:"left"` // Unfinished to-dos, subtasks not counted.
 }
 
 // Filter narrows the archive down to a page of it.

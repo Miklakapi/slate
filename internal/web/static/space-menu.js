@@ -76,9 +76,32 @@ class SpaceMenu extends LitElement {
                 opacity: 0.45;
             }
 
+            /* The handle shows up in the place of the number. */
+            .end {
+                display: grid;
+                align-items: center;
+                justify-items: end;
+                margin-left: auto;
+            }
+
+            .end > * {
+                grid-area: 1 / 1;
+            }
+
+            .left {
+                color: var(--muted);
+                font-size: 12px;
+                font-weight: 400;
+            }
+
+            @media (hover: hover) {
+                a:hover .left {
+                    visibility: hidden;
+                }
+            }
+
             .grip {
                 display: flex;
-                margin-left: auto;
                 color: var(--muted);
                 opacity: 0;
                 cursor: grab;
@@ -120,7 +143,12 @@ class SpaceMenu extends LitElement {
                     padding: 9px 10px;
                 }
 
-                /* There is no hover to show it. */
+                /* There is no hover to show it, so it stands beside the number. */
+                .end {
+                    display: flex;
+                    gap: 8px;
+                }
+
                 .grip {
                     opacity: 0.45;
                 }
@@ -206,7 +234,7 @@ class SpaceMenu extends LitElement {
         `
     }
 
-    renderSpace({ id, name, color }) {
+    renderSpace({ id, name, color, left }) {
         const hold = (event) => carry(event, event.currentTarget.closest('a'), name)
 
         return html`
@@ -219,7 +247,10 @@ class SpaceMenu extends LitElement {
                 aria-current=${String(id) === this.current ? 'page' : 'false'}
             >
                 <span class="dot"></span>${name}
-                <span class="grip" title="Drag to move" @pointerdown=${hold} @click=${(event) => event.preventDefault()}>${icons.grip}</span>
+                <span class="end">
+                    <span class="left">${left || ''}</span>
+                    <span class="grip" title="Drag to move" @pointerdown=${hold} @click=${(event) => event.preventDefault()}>${icons.grip}</span>
+                </span>
             </a>
         `
     }

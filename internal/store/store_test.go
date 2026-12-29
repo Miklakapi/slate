@@ -298,6 +298,21 @@ func TestDeleteIsForGood(t *testing.T) {
 	}
 }
 
+func TestSpacesCountWhatIsLeft(t *testing.T) {
+	db, space := open(t)
+	slate := add(t, db, space, 0, "Slate")
+	add(t, db, space, slate, "README")
+	done := add(t, db, space, 0, "done")
+	must(t, db.SetDone(done, true))
+	must(t, db.Archive(add(t, db, space, 0, "archived"), monday))
+
+	spaces, err := db.Spaces()
+	must(t, err)
+	if left := spaces[0].Left; left != 1 {
+		t.Errorf("left = %d", left)
+	}
+}
+
 func TestRemovingASpaceNeedsItsName(t *testing.T) {
 	db, space := open(t)
 	slate := add(t, db, space, 0, "Slate")

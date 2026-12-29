@@ -23,7 +23,12 @@ func (s Store) AddSpace(name, color string) (int64, error) {
 }
 
 func (s Store) Spaces() ([]Space, error) {
-	rows, err := s.db.Query(`SELECT id, name, color FROM spaces ORDER BY position, id`)
+	rows, err := s.db.Query(`
+		SELECT id, name, color, (
+			SELECT COUNT(*) FROM todos
+			WHERE space_id = spaces.id AND parent_id IS NULL AND done = 0 AND archived = 0
+		)
+		FROM spaces ORDER BY position, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -32,7 +37,7 @@ func (s Store) Spaces() ([]Space, error) {
 	spaces := []Space{}
 	for rows.Next() {
 		var space Space
-		if err := rows.Scan(&space.ID, &space.Name, &space.Color); err != nil {
+		if err := rows.Scan(&space.ID, &space.Name, &space.Color, &space.Left); err != nil {
 			return nil, err
 		}
 		spaces = append(spaces, space)
