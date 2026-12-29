@@ -56,6 +56,12 @@ class ArchivedItem extends LitElement {
         this.child = false
     }
 
+    updated(changed) {
+        if (changed.has('open')) {
+            emit(this, 'open-change')
+        }
+    }
+
     toggle() {
         this.open = !this.open
     }

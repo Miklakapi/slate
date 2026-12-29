@@ -113,6 +113,9 @@ class TodoItem extends LitElement {
     }
 
     updated(changed) {
+        if (changed.has('open')) {
+            emit(this, 'open-change')
+        }
         if (changed.has('target') && this.target === this.todo.id) {
             this.scrollIntoView({ block: 'nearest' })
         }
@@ -157,6 +160,14 @@ class TodoItem extends LitElement {
             change(this, 'POST', 'todos', { parentId: this.todo.id, title })
         }
         target.value = ''
+    }
+
+    // An empty field leaves Escape to the page.
+    clearOnEscape(event) {
+        if (event.key === 'Escape' && event.target.value) {
+            event.preventDefault()
+            event.target.value = ''
+        }
     }
 
     // Held by the handle it is sorted, or dropped onto a space of the menu.
@@ -291,7 +302,7 @@ class TodoItem extends LitElement {
                     placeholder="+ Add a subtask"
                     autocomplete="off"
                     @change=${this.add}
-                    @keydown=${(event) => event.key === 'Escape' && (event.target.value = '')}
+                    @keydown=${this.clearOnEscape}
                 />
             </div>
         `

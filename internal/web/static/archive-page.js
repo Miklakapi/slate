@@ -1,4 +1,5 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
+import { CollapseAll, collapseStyles } from './collapse.js'
 import { emit } from './html.js'
 import { colors, controls, glass, wide } from './styles.js'
 import './archived-item.js'
@@ -16,6 +17,7 @@ class ArchivePage extends LitElement {
         glass,
         colors,
         wide,
+        collapseStyles,
         css`
             input {
                 min-width: 200px;
@@ -55,6 +57,11 @@ class ArchivePage extends LitElement {
         `,
     ]
 
+    constructor() {
+        super()
+        this.collapse = new CollapseAll(this, 'archived-item')
+    }
+
     // Another search or space starts from its first page.
     narrow(changes) {
         emit(this, 'filter', { page: 1, ...changes })
@@ -71,7 +78,7 @@ class ArchivePage extends LitElement {
 
         return html`
             <header class="glass">
-                <h1>Archive</h1>
+                <h1>Archive${this.collapse.button()}</h1>
                 <input
                     type="search"
                     placeholder="Search"

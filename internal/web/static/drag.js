@@ -75,7 +75,14 @@ export function carry(event, item, label, { onto, take } = {}) {
     window.addEventListener('pointermove', follow, { signal })
     window.addEventListener('pointerup', () => end(true), { signal })
     window.addEventListener('pointercancel', () => end(false), { signal })
-    window.addEventListener('keydown', (pressed) => pressed.key === 'Escape' && end(false), { signal })
+    // Before the page, which has its own use for Escape.
+    const giveUp = (pressed) => {
+        if (pressed.key === 'Escape') {
+            pressed.preventDefault()
+            end(false)
+        }
+    }
+    window.addEventListener('keydown', giveUp, { signal, capture: true })
 
     document.body.append(chip)
     item.setAttribute('carried', '')

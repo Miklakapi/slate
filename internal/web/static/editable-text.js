@@ -99,6 +99,7 @@ class EditableText extends LitElement {
 
     key(event) {
         if (event.key === 'Escape') {
+            event.preventDefault()
             this.stop()
         } else if (event.key === 'Enter' && (!this.multiline || event.metaKey || event.ctrlKey)) {
             event.preventDefault()

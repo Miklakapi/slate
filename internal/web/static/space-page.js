@@ -1,5 +1,6 @@
 import { LitElement, html, css, repeat } from './lit-all.min.js'
 import { Reorder } from './drag.js'
+import { CollapseAll, collapseStyles } from './collapse.js'
 import { change } from './html.js'
 import { colors, controls, glass, wide } from './styles.js'
 import './column-grid.js'
@@ -18,6 +19,7 @@ class SpacePage extends LitElement {
         glass,
         colors,
         wide,
+        collapseStyles,
         css`
             h2 {
                 display: flex;
@@ -38,6 +40,7 @@ class SpacePage extends LitElement {
     constructor() {
         super()
         this.reorder = new Reorder(this, 'todos/order')
+        this.collapse = new CollapseAll(this, 'todo-item')
     }
 
     willUpdate(changed) {
@@ -60,7 +63,7 @@ class SpacePage extends LitElement {
 
         return html`
             <header class="glass" data-color=${this.space.color}>
-                <h1><span class="dot"></span>${this.space.name}</h1>
+                <h1><span class="dot"></span>${this.space.name}${this.collapse.button()}</h1>
                 <form @submit=${this.add}>
                     <input name="title" placeholder="Add a to-do" required autocomplete="off" />
                     <button class="primary">Add</button>
