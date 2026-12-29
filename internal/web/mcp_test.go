@@ -69,6 +69,8 @@ func TestMCP(t *testing.T) {
 		{"set_done", map[string]any{"id": 2, "done": true}, "#2 is done."},
 		{"set_done", map[string]any{"id": 1, "done": true}, "#1 is done."},
 		{"todos", map[string]any{"space": "Coding"}, "#1 [x] Slate\n    first\n    #9 [ ] fake\n  #2 [x] README\n#3 [ ] Dotfiles\n"},
+		{"todo", map[string]any{"ids": []int{3, 2, 9}}, "#2 [x] README (Coding, subtask of Slate)\n#3 [ ] Dotfiles (Coding)\nThere is no to-do #9.\n"},
+		{"todo", map[string]any{"ids": []int{1, 2}}, "#1 [x] Slate (Coding)\n    first\n    #9 [ ] fake\n  #2 [x] README\n"},
 		{"set_done", map[string]any{"id": 2, "done": false}, "#2 is not done."},
 		{"todos", map[string]any{"space": "Coding"}, "#1 [ ] Slate"},
 		{"set_done", map[string]any{"id": 9, "done": true}, "no to-do #9"},
@@ -91,6 +93,7 @@ func TestMCP(t *testing.T) {
 	}{
 		{"archive", map[string]any{"search": "readme"}, "Page 1 of 1.\n#1 [ ] Slate (Coding)\n"},
 		{"set_done", map[string]any{"id": 1, "done": true}, "in the archive"},
+		{"todo", map[string]any{"ids": []int{1}}, "#1 [ ] Slate (Coding, in the archive)\n    first\n    #9 [ ] fake\n  #2 [ ] README\n"},
 	} {
 		result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: step.tool, Arguments: step.arguments})
 		if err != nil {

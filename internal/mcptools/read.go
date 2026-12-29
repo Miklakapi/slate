@@ -14,6 +14,10 @@ type todosInput struct {
 	Space string `json:"space" jsonschema:"name of the space"`
 }
 
+type todoInput struct {
+	IDs []int64 `json:"ids" jsonschema:"numbers of the to-dos, without #"`
+}
+
 type archiveInput struct {
 	Search string `json:"search,omitempty" jsonschema:"text in titles and descriptions"`
 	Space  string `json:"space,omitempty" jsonschema:"name of a space, all of them by default"`
@@ -55,6 +59,37 @@ func (t tools) todos(in todosInput) (string, error) {
 	return text.String(), nil
 }
 
+func (t tools) todo(in todoInput) (string, error) {
+	todos, err := t.store.Picked(0, in.IDs)
+	if err != nil {
+		return "", err
+	}
+	spaces, err := t.store.Spaces()
+	if err != nil {
+		return "", err
+	}
+
+	var text strings.Builder
+	for _, todo := range todos {
+		if belongsTo(todo, todos) {
+			continue
+		}
+
+		where := placeOf(todo, spaces)
+		if !todo.Archived.IsZero() {
+			where += ", in the archive"
+		}
+		writeTree(&text, todo, todos, " ("+where+")")
+	}
+	for _, id := range in.IDs {
+		if !slices.ContainsFunc(todos, func(todo store.Todo) bool { return todo.ID == id }) {
+			fmt.Fprintf(&text, "There is no to-do #%d.\n", id)
+		}
+	}
+
+	return text.String(), nil
+}
+
 func (t tools) archive(in archiveInput) (string, error) {
 	filter := store.Filter{Search: in.Search, Page: in.Page}
 	if in.Space != "" {
@@ -81,11 +116,7 @@ func (t tools) archive(in archiveInput) (string, error) {
 			continue
 		}
 
-		where := spaces[slices.IndexFunc(spaces, func(s store.Space) bool { return s.ID == todo.SpaceID })].Name
-		if todo.ParentID != 0 {
-			where += ", subtask of " + todo.ParentTitle
-		}
-		writeTree(&text, todo, archive.Todos, " ("+where+")")
+		writeTree(&text, todo, archive.Todos, " ("+placeOf(todo, spaces)+")")
 	}
 
 	return text.String(), nil
@@ -104,6 +135,16 @@ func (t tools) space(name string) (store.Space, error) {
 	}
 
 	return spaces[i], nil
+}
+
+// placeOf names the space of a to-do, and the parent of a subtask.
+func placeOf(todo store.Todo, spaces []store.Space) string {
+	place := spaces[slices.IndexFunc(spaces, func(s store.Space) bool { return s.ID == todo.SpaceID })].Name
+	if todo.ParentID != 0 {
+		place += ", subtask of " + todo.ParentTitle
+	}
+
+	return place
 }
 
 // belongsTo tells whether the parent of a to-do is in the list, so it is written under it.

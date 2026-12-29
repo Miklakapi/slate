@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -57,6 +58,21 @@ func (s Store) AddTodo(todo Todo) (int64, error) {
 // Todos are the to-dos of a space, children among them, as the user sees them.
 func (s Store) Todos(user, spaceID int64) ([]Todo, error) {
 	return s.list(user, `WHERE space_id = ?2 AND archived = 0 ORDER BY position, id`, spaceID)
+}
+
+// Picked are the to-dos with these IDs, archived ones too, with their children.
+// A to-do outside the archive comes without the children that are in it.
+func (s Store) Picked(user int64, ids []int64) ([]Todo, error) {
+	wanted, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.list(user, `
+		WHERE id IN (SELECT value FROM json_each(?2))
+		   OR parent_id IN (SELECT value FROM json_each(?2))
+		      AND (archived = 0 OR (SELECT archived FROM todos AS parent WHERE parent.id = todos.parent_id) > 0)
+		ORDER BY position, id`, string(wanted))
 }
 
 // Starred are the to-dos of all spaces that the user works on.

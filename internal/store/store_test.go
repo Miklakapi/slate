@@ -201,6 +201,23 @@ func TestArchiveIsSearchedAndPaged(t *testing.T) {
 	}
 }
 
+func TestPickedComeWithoutArchivedChildren(t *testing.T) {
+	db, space := open(t)
+	slate := add(t, db, space, 0, "Slate")
+	readme := add(t, db, space, slate, "README")
+	add(t, db, space, slate, "Logo")
+	must(t, db.Archive(readme, monday))
+
+	got, err := db.Picked(1, []int64{slate})
+	if list := titles(t, got, err); !slices.Equal(list, []string{"Slate", "Logo"}) {
+		t.Errorf("an active parent: %v", list)
+	}
+	got, err = db.Picked(1, []int64{readme})
+	if list := titles(t, got, err); !slices.Equal(list, []string{"README"}) {
+		t.Errorf("an archived child: %v", list)
+	}
+}
+
 func TestArchiveIsNotChanged(t *testing.T) {
 	db, space := open(t)
 	id := add(t, db, space, 0, "Slate")
