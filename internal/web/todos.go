@@ -42,11 +42,12 @@ func (t todos) dashboard(_ *http.Request, user store.User) (any, error) {
 
 func (t todos) archived(r *http.Request, user store.User) (any, error) {
 	query := r.URL.Query()
-	// Without a number there is no space to narrow to, and the page is the first one.
+	// Without a number there is no space to narrow to, and the page is the first one of the default size.
 	space, _ := strconv.ParseInt(query.Get("space"), 10, 64)
 	page, _ := strconv.Atoi(query.Get("page"))
+	size, _ := strconv.Atoi(query.Get("size"))
 
-	return t.store.Archived(user.ID, store.Filter{Search: query.Get("search"), SpaceID: space, Page: page})
+	return t.store.Archived(user.ID, store.Filter{Search: query.Get("search"), SpaceID: space, Page: page, Size: size})
 }
 
 func (t todos) add(r *http.Request, _ store.User) (any, error) {

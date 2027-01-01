@@ -189,6 +189,7 @@ func TestArchiveIsSearchedAndPaged(t *testing.T) {
 		"the last page":      {Filter{Page: 2}, []string{"Łazienka", "Silikon"}},
 		"past the last page": {Filter{Page: 9}, []string{"Łazienka", "Silikon"}},
 		"nothing":            {Filter{Search: "Old", SpaceID: home}, nil},
+		"a smaller page":     {Filter{Size: 1, Page: pageSize + 1}, []string{"Łazienka", "Silikon"}},
 	} {
 		archive, err := db.Archived(1, test.filter)
 		if got := titles(t, archive.Todos, err); !slices.Equal(got, test.want) {
@@ -198,6 +199,10 @@ func TestArchiveIsSearchedAndPaged(t *testing.T) {
 
 	if first, err := db.Archived(1, Filter{}); err != nil || len(first.Todos) != pageSize || first.Pages != 2 {
 		t.Errorf("first page: %d of %d pages, %v", len(first.Todos), first.Pages, err)
+	}
+
+	if all, err := db.Archived(1, Filter{Size: pageSize + 1}); err != nil || all.Pages != 1 {
+		t.Errorf("a bigger page: %d pages, %v", all.Pages, err)
 	}
 }
 

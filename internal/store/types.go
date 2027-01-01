@@ -50,6 +50,7 @@ type Filter struct {
 	Search  string // In titles and descriptions, of subtasks too.
 	SpaceID int64  // 0 means every space.
 	Page    int    // From 1.
+	Size    int    // Entries on a page, 0 means the default.
 }
 
 // Query narrows down the to-dos outside the archive.

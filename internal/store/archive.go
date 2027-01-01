@@ -44,8 +44,11 @@ const (
 		      SELECT 1 FROM todos AS child WHERE child.parent_id = todos.id AND child.archived > 0 AND ` + matching + `))`
 )
 
-// How many entries one page of the archive holds, a multiple of the columns.
-const pageSize = 30
+// How many entries one page of the archive holds, by default and at most.
+const (
+	pageSize    = 30
+	maxPageSize = 300
+)
 
 // Archived is a page of the archive. A page past the end gives the last one.
 func (s Store) Archived(user int64, filter Filter) (Archive, error) {
@@ -54,12 +57,17 @@ func (s Store) Archived(user int64, filter Filter) (Archive, error) {
 		return Archive{}, err
 	}
 
-	archive := Archive{Pages: max(1, (count+pageSize-1)/pageSize)}
+	size := pageSize
+	if filter.Size > 0 {
+		size = min(filter.Size, maxPageSize)
+	}
+
+	archive := Archive{Pages: max(1, (count+size-1)/size)}
 	archive.Page = min(max(1, filter.Page), archive.Pages)
 
 	const newest = ` ORDER BY archived DESC, position, id`
 	const onPage = newest + ` LIMIT ?4 OFFSET ?5`
-	args := []any{filter.SpaceID, filter.Search, pageSize, (archive.Page - 1) * pageSize}
+	args := []any{filter.SpaceID, filter.Search, size, (archive.Page - 1) * size}
 
 	found, err := s.list(user, `WHERE id IN (SELECT id`+entries+onPage+`)`+newest, args...)
 	if err != nil {

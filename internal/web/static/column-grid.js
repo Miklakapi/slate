@@ -5,6 +5,11 @@ const narrowest = 320
 const most = 3
 const glide = 150
 
+export function columnsIn(width, space = gap) {
+    const fitting = Math.floor((width + space) / (narrowest + space))
+    return Math.max(1, Math.min(most, fitting))
+}
+
 // Lays its children out in columns, read from left to right, or as one list. A child stays
 // in its column when another one grows, so opening one does not move its neighbours.
 // Children that change their order glide to their new places.
@@ -61,8 +66,7 @@ class ColumnGrid extends LitElement {
 
     arrange() {
         const space = this.list ? 0 : gap
-        const fitting = Math.floor((this.clientWidth + space) / (narrowest + space))
-        const count = this.list ? 1 : Math.max(1, Math.min(most, fitting))
+        const count = this.list ? 1 : columnsIn(this.clientWidth)
         const ends = Array(count).fill(1)
         const items = this.items
         this.style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`

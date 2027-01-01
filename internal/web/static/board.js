@@ -1,5 +1,6 @@
 import { LitElement, html, css } from './lit-all.min.js'
 import { call } from './api.js'
+import { fittingPageSize } from './page-size.js'
 import { controls, glass, styleTag } from './styles.js'
 import './archive-page.js'
 import './confirm-dialog.js'
@@ -124,7 +125,7 @@ class SlateBoard extends LitElement {
         this.spaces = null
         this.users = []
         this.view = null
-        this.filter = { search: '', space: 0, page: 1 }
+        this.filter = { search: '', space: 0, page: 1, size: fittingPageSize() }
         this.route = currentRoute()
         this.error = ''
         this.menuOpen = false
@@ -132,6 +133,11 @@ class SlateBoard extends LitElement {
             this.route = currentRoute()
             this.menuOpen = false
             this.load()
+        }
+        // A window is resized in many small steps, only the last one counts.
+        this.resize = () => {
+            clearTimeout(this.resizing)
+            this.resizing = setTimeout(() => this.fitPage(), 200)
         }
 
         this.addEventListener('save', ({ detail }) => this.send(detail))
@@ -150,14 +156,31 @@ class SlateBoard extends LitElement {
     connectedCallback() {
         super.connectedCallback()
         window.addEventListener('hashchange', this.navigate)
+        window.addEventListener('resize', this.resize)
         this.listen()
     }
 
     disconnectedCallback() {
         window.removeEventListener('hashchange', this.navigate)
+        window.removeEventListener('resize', this.resize)
+        clearTimeout(this.resizing)
         this.events?.close()
         clearTimeout(this.retry)
         super.disconnectedCallback()
+    }
+
+    // The page of the archive changes its size, but keeps showing its first to-do.
+    fitPage() {
+        const size = fittingPageSize()
+        if (size === this.filter.size) {
+            return
+        }
+
+        const first = (this.filter.page - 1) * this.filter.size
+        this.filter = { ...this.filter, size, page: Math.floor(first / size) + 1 }
+        if (this.route.page === 'archive') {
+            this.load()
+        }
     }
 
     // listen loads again whenever the server says that something changed, also by others.
