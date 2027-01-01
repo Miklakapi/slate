@@ -36,7 +36,7 @@ It is not a calendar or a project manager: there are no due dates, reminders, pr
 - Optional two-step login with codes from an authenticator app (TOTP)
 - MCP server for AI assistants, which cannot edit, archive or delete
 - Logs to Grafana Loki
-- Layout for phones and desktops
+- Layout for phones and desktops, which can be added to the home screen
 - One SQLite file, and a YAML file only if you need one
 
 <p align="center">

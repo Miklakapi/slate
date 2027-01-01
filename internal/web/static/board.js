@@ -28,12 +28,14 @@ styleTag(
     glass,
     css`
     & {
+        /* The home bar of a phone must not cover the bottom. */
+        --bottom: max(8px, env(safe-area-inset-bottom));
         display: grid;
         grid-template-columns: 200px minmax(0, 1fr);
         gap: 8px;
         height: 100dvh;
         box-sizing: border-box;
-        padding: 8px;
+        padding: 8px 8px var(--bottom);
     }
 
     space-menu {
@@ -69,13 +71,12 @@ styleTag(
     @media (max-width: 800px) {
         & {
             grid-template-columns: minmax(0, 1fr);
-            padding: 8px;
         }
 
         space-menu {
             position: fixed;
             z-index: 3;
-            inset: 8px auto 8px 8px;
+            inset: 8px auto var(--bottom) 8px;
             width: 260px;
             transform: translateX(-110%);
             visibility: hidden;

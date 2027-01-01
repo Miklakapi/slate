@@ -67,6 +67,16 @@ func refreshStatus(h http.Handler, cookies ...*http.Cookie) int {
 	return request(h, http.MethodPost, "/api/refresh", "", cookies...).Code
 }
 
+func TestThePhoneGetsTheIconsBeforeTheLogin(t *testing.T) {
+	h, _ := handler(t)
+
+	for _, path := range []string{"/manifest.json", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png"} {
+		if code := request(h, http.MethodGet, path, "").Code; code != 200 {
+			t.Errorf("%s: %d", path, code)
+		}
+	}
+}
+
 func TestAdminIsSetUpOnce(t *testing.T) {
 	h, _ := handler(t)
 
